@@ -290,6 +290,61 @@ data class BytewisePlannedLectureEntity(
 )
 
 /**
+ * Local interactive schedule, timing, reminder, and review link for a Bytewise session.
+ * Persists across PLANS_UPDATED full snapshots so user-planned start/end times, reminders,
+ * and review links are never wiped when Bytewise re-syncs plans.
+ */
+@Serializable
+@Entity(
+    tableName = "bytewise_session_links",
+    indices = [Index("calendarEventId"), Index("day"), Index("sessionId"), Index("scheduledDate")]
+)
+data class BytewiseSessionLinkEntity(
+    @PrimaryKey val planItemId: String,
+    val calendarEventId: String,
+    val day: Int,
+    val sessionId: String,
+    val scheduledDate: String,
+    val startTimeMinutes: Int,
+    val endTimeMinutes: Int,
+    val durationLimitMinutes: Int,
+    val remindBeforeMinutes: Int = 15,
+    val useNotification: Boolean = true,
+    val useFlashStart: Boolean = true,
+    val useFlashEnd: Boolean = true,
+    val soundEnabled: Boolean = true,
+    val vibrateEnabled: Boolean = true,
+    val alarmMode: String = "READ_ALOUD",
+    val alarmSoundUri: String? = null,
+    val snoozeMinutes: Int = 10,
+    val linkedReviewId: String? = null,
+    val userCustomizedTiming: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+/**
+ * Outbound two-way sync queue from Luma -> Bytewise.
+ * Captures completions, reopens, planned timing updates, and session reviews/notes
+ * so Bytewise receives updates immediately (when v2 IPC is available) or pulls them later.
+ */
+@Serializable
+@Entity(
+    tableName = "bytewise_outbound_events",
+    indices = [Index("syncedToBytewise"), Index("createdAt"), Index("day")]
+)
+data class BytewiseOutboundEventEntity(
+    @PrimaryKey val eventId: String,
+    val eventType: String,
+    val day: Int,
+    val sessionId: String,
+    val planItemId: String = "",
+    val payloadJson: String,
+    val createdAt: Long = System.currentTimeMillis(),
+    val syncedToBytewise: Boolean = false,
+    val syncedAt: Long? = null
+)
+
+/**
  * Private timely daily diary entries. Syncs to Calendar strictly as a short
  * 'Diary entry' marker (never exposing full paragraphs on Calendar or widgets).
  */

@@ -75,7 +75,10 @@ data class BytewiseOverviewState(
     val lastSyncAt: String = "",
     val pendingOutboxCount: Long = 0L,
     val sourceEpoch: String = "",
-    val lastError: String = ""
+    val lastError: String = "",
+    val sessionLinksByPlanId: Map<String, BytewiseSessionLinkEntity> = emptyMap(),
+    val sessionLinksByEventId: Map<String, BytewiseSessionLinkEntity> = emptyMap(),
+    val pendingLumaOutboundCount: Int = 0
 ) {
     fun isPlanCompleted(plan: BytewisePlannedLectureEntity): Boolean =
         io.github.impostor343.luma.sync.BytewisePlansParser.isCompleted(
@@ -86,6 +89,10 @@ data class BytewiseOverviewState(
 
     fun plannedForDate(dateIso: String): List<BytewisePlannedLectureEntity> =
         plannedLectures.filter { it.scheduledDate == dateIso }
+
+    fun linkForPlan(planItemId: String): BytewiseSessionLinkEntity? = sessionLinksByPlanId[planItemId]
+
+    fun linkForEvent(eventId: String): BytewiseSessionLinkEntity? = sessionLinksByEventId[eventId]
 
     val plannedCompletedCount: Int
         get() = plannedLectures.count { isPlanCompleted(it) }
@@ -160,9 +167,11 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
     private val bytewiseDataFlow = combine(
         repo.bytewiseCompletionsFlow,
         repo.bytewisePlannedLecturesFlow,
-        repo.bytewiseSyncMetaFlow
-    ) { completions, planned, meta ->
-        buildBytewiseOverview(completions, planned, meta)
+        repo.bytewiseSyncMetaFlow,
+        repo.bytewiseSessionLinksFlow,
+        repo.bytewiseOutboundEventsFlow
+    ) { completions, planned, meta, links, outbound ->
+        buildBytewiseOverview(completions, planned, meta, links, outbound)
     }
 
     private val uiOverlaysFlow = combine(
@@ -254,11 +263,13 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
         val scoringZone = LumaTime.zone()
         val nowMinuteNow = ProductivityInputBuilder.nowMinuteOfDay()
         val scoringDay = LumaScoringInput.dayScore(
-            todayIso, todayIso, nowMinuteNow, core.events, core.freestyle, bytewise.allCompletions, scoringZone, sleepRecords
+            todayIso, todayIso, nowMinuteNow, core.events, core.freestyle, bytewise.allCompletions, scoringZone, sleepRecords,
+            plannedLectures = bytewise.plannedLectures
         )
         val dailyPct = scoringDay?.percent ?: 0
         val monthlyWraps: List<MonthWrap> = LumaScoringInput.allMonths(
-            todayIso, nowMinuteNow, core.events, core.freestyle, bytewise.allCompletions, scoringZone, sleepRecords
+            todayIso, nowMinuteNow, core.events, core.freestyle, bytewise.allCompletions, scoringZone, sleepRecords,
+            plannedLectures = bytewise.plannedLectures
         )
         val monthScore = monthlyWraps.firstOrNull()?.percent
 
@@ -297,7 +308,8 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
             diaryEntries = core.diaryEntries,
             mascotExpression = mascotExpr,
             dailyMoods = LumaScoringInput.dailyFaces(
-                todayIso, nowMinuteNow, core.events, core.freestyle, bytewise.allCompletions, scoringZone, sleepRecords
+                todayIso, nowMinuteNow, core.events, core.freestyle, bytewise.allCompletions, scoringZone, sleepRecords,
+                plannedLectures = bytewise.plannedLectures
             ).mapValues { LumaScoring.expressionFor(it.value) },
             upcomingDeadlinesCount = totalDeadlinesBadge,
             dailyProgressPercent = dailyPct,
@@ -329,7 +341,9 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
     private fun buildBytewiseOverview(
         completions: List<BytewiseCompletionEntity>,
         plannedLectures: List<BytewisePlannedLectureEntity>,
-        metaList: List<BytewiseSyncMetaEntity>
+        metaList: List<BytewiseSyncMetaEntity>,
+        sessionLinks: List<BytewiseSessionLinkEntity>,
+        outboundEvents: List<BytewiseOutboundEventEntity>
     ): BytewiseOverviewState {
         val meta = metaList.associate { it.key to it.value }
         val activeCompletions = completions.filter { it.isActive }
@@ -406,7 +420,10 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
             lastSyncAt = meta["last_sync_at"].orEmpty(),
             pendingOutboxCount = meta["pending_outbox_count"]?.toLongOrNull() ?: 0L,
             sourceEpoch = meta["source_epoch"].orEmpty(),
-            lastError = meta["last_error"].orEmpty()
+            lastError = meta["last_error"].orEmpty(),
+            sessionLinksByPlanId = sessionLinks.associateBy { it.planItemId },
+            sessionLinksByEventId = sessionLinks.associateBy { it.calendarEventId },
+            pendingLumaOutboundCount = outboundEvents.count { !it.syncedToBytewise }
         )
     }
 
@@ -430,16 +447,30 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun snoozeFlashEvent(event: CalendarEventEntity) {
-        ReminderScheduler.scheduleSnooze(
-            context = getApplication(),
-            eventId = event.id,
-            title = event.title,
-            category = event.category,
-            useFlash = true,
-            snoozeMinutes = 10
-        )
+        val link = uiState.value.bytewise.linkForEvent(event.id)
+        val snoozeMin = link?.snoozeMinutes ?: 10
+        val nowMin = ProductivityInputBuilder.nowMinuteOfDay()
+        val isEndCheck = event.endTimeMinutes != null && nowMin >= event.endTimeMinutes
+        if (isEndCheck) {
+            ReminderScheduler.scheduleTaskEndSnooze(
+                context = getApplication(),
+                eventId = event.id,
+                title = event.title,
+                category = event.category,
+                minutes = snoozeMin
+            )
+        } else {
+            ReminderScheduler.scheduleSnooze(
+                context = getApplication(),
+                eventId = event.id,
+                title = event.title,
+                category = event.category,
+                useFlash = true,
+                snoozeMinutes = snoozeMin
+            )
+        }
         _flashEvent.value = null
-        showMessage("Snoozed \"${event.title}\" for 10 minutes.")
+        showMessage("Snoozed \"${event.title}\" for $snoozeMin minutes.")
     }
 
     fun dismissReviewPrompts() {
@@ -452,6 +483,46 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.saveEventWithReminders(event, reminders)
             showMessage("Saved \"${event.title}\".")
+        }
+    }
+
+    fun quickCreateEvent(
+        title: String,
+        category: EventCategory,
+        dateIso: String,
+        startMinutes: Int,
+        endMinutes: Int
+    ) {
+        viewModelScope.launch {
+            val eventId = java.util.UUID.randomUUID().toString()
+            val now = System.currentTimeMillis()
+            val event = CalendarEventEntity(
+                id = eventId,
+                title = title.trim().ifBlank { category.label },
+                category = category.name,
+                dateIso = dateIso,
+                startTimeMinutes = startMinutes,
+                endTimeMinutes = endMinutes,
+                isDeadline = category == EventCategory.DEADLINE || category == EventCategory.ASSIGNMENT || category == EventCategory.COLLEGE_EXAM,
+                createdAt = now,
+                updatedAt = now
+            )
+            val defaults = repo.getDefaultRemindersForCategory(category)
+            val boundRules = defaults.map { rule ->
+                rule.copy(
+                    id = java.util.UUID.randomUUID().toString(),
+                    eventId = eventId
+                )
+            }
+            repo.saveEventWithReminders(event, boundRules)
+            showMessage("Added \"${event.title}\".")
+        }
+    }
+
+    fun rescheduleEventTime(eventId: String, startMinutes: Int, endMinutes: Int) {
+        viewModelScope.launch {
+            repo.rescheduleEventTime(eventId, startMinutes, endMinutes)
+            showMessage("Updated schedule time.")
         }
     }
 
@@ -475,7 +546,13 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
     fun markEventNotCompleted(event: CalendarEventEntity) {
         viewModelScope.launch {
             repo.toggleEventCompleted(event, false)
-            showMessage("Marked \"${event.title}\" as not completed.")
+            val isBw = event.category == EventCategory.BYTEWISE.name || event.id.startsWith("bw_plan_")
+            if (isBw) {
+                repo.recordBytewiseMissedForEvent(event.id)
+                showMessage("Marked \"${event.title}\" not completed (-5 pts).")
+            } else {
+                showMessage("Marked \"${event.title}\" as not completed.")
+            }
         }
     }
 
@@ -749,7 +826,7 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Bytewise Offline Sync & App Switching ---
+    // --- Bytewise Offline Two-Way Sync, Scheduling & App Switching ---
     fun syncBytewiseNow() {
         viewModelScope.launch {
             val res = repo.syncBytewiseNow()
@@ -762,6 +839,139 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
         if (!opened) {
             showMessage("Bytewise is not installed on this device yet. Install the separate Bytewise APK to switch directly.")
         }
+    }
+
+    fun saveBytewiseSessionPlan(
+        planItemId: String,
+        day: Int,
+        sessionId: String,
+        title: String,
+        moduleName: String,
+        topicName: String,
+        phase: String,
+        dayFocus: String,
+        dateIso: String,
+        startTimeMinutes: Int,
+        endTimeMinutes: Int,
+        remindBeforeMinutes: Int,
+        useNotification: Boolean,
+        useFlashStart: Boolean,
+        useFlashEnd: Boolean,
+        soundEnabled: Boolean,
+        vibrateEnabled: Boolean,
+        alarmMode: String,
+        alarmSoundUri: String?,
+        snoozeMinutes: Int,
+        isCompleted: Boolean
+    ) {
+        viewModelScope.launch {
+            repo.saveBytewiseSessionPlan(
+                planItemId = planItemId,
+                day = day,
+                sessionId = sessionId,
+                title = title,
+                moduleName = moduleName,
+                topicName = topicName,
+                phase = phase,
+                dayFocus = dayFocus,
+                dateIso = dateIso,
+                startTimeMinutes = startTimeMinutes,
+                endTimeMinutes = endTimeMinutes,
+                remindBeforeMinutes = remindBeforeMinutes,
+                useNotification = useNotification,
+                useFlashStart = useFlashStart,
+                useFlashEnd = useFlashEnd,
+                soundEnabled = soundEnabled,
+                vibrateEnabled = vibrateEnabled,
+                alarmMode = alarmMode,
+                alarmSoundUri = alarmSoundUri,
+                snoozeMinutes = snoozeMinutes,
+                isCompleted = isCompleted
+            )
+            showMessage("Bytewise session schedule & alerts saved.")
+        }
+    }
+
+    fun toggleBytewiseSessionCompleted(
+        planItemId: String,
+        day: Int,
+        sessionId: String,
+        title: String,
+        moduleId: String = "",
+        moduleName: String = "",
+        topicId: String = "",
+        topicName: String = "",
+        phase: String = "",
+        completed: Boolean
+    ) {
+        viewModelScope.launch {
+            repo.setBytewiseSessionCompleted(
+                planItemId = planItemId,
+                day = day,
+                sessionId = sessionId,
+                title = title,
+                moduleId = moduleId,
+                moduleName = moduleName,
+                topicId = topicId,
+                topicName = topicName,
+                phase = phase,
+                completed = completed
+            )
+            showMessage(
+                if (completed) "Completed Bytewise session (+points) & synced."
+                else "Marked Bytewise session incomplete."
+            )
+            if (completed && uiState.value.settings.postTaskReviewPrompts) {
+                val eventId = io.github.impostor343.luma.sync.BytewiseSyncManager.eventIdForPlan(planItemId)
+                val linked = repo.db.calendarEventDao().getById(eventId)
+                val promptEvent = linked ?: CalendarEventEntity(
+                    id = eventId,
+                    title = if (day > 0 && !title.startsWith("Day $day")) "Day $day: $title" else title,
+                    description = listOf(moduleName, topicName).filter { it.isNotBlank() }.joinToString(" • "),
+                    category = EventCategory.BYTEWISE.name,
+                    dateIso = uiState.value.todayIso,
+                    isCompleted = true
+                )
+                _reviewPromptEvent.value = promptEvent
+            }
+        }
+    }
+
+    fun updateBytewiseSessionDefaults(
+        autoSchedulePlanned: Boolean? = null,
+        defaultStartMinutes: Int? = null,
+        defaultDurationMinutes: Int? = null,
+        useEstimatedDuration: Boolean? = null,
+        remindBeforeMinutes: Int? = null,
+        useNotification: Boolean? = null,
+        useFlashStart: Boolean? = null,
+        useFlashEnd: Boolean? = null,
+        soundEnabled: Boolean? = null,
+        vibrateEnabled: Boolean? = null,
+        alarmMode: String? = null,
+        alarmToneUri: String? = null,
+        snoozeMinutes: Int? = null
+    ) = viewModelScope.launch {
+        repo.prefs.updateBytewiseSessionDefaults(
+            autoSchedulePlanned = autoSchedulePlanned,
+            defaultStartMinutes = defaultStartMinutes,
+            defaultDurationMinutes = defaultDurationMinutes,
+            useEstimatedDuration = useEstimatedDuration,
+            remindBeforeMinutes = remindBeforeMinutes,
+            useNotification = useNotification,
+            useFlashStart = useFlashStart,
+            useFlashEnd = useFlashEnd,
+            soundEnabled = soundEnabled,
+            vibrateEnabled = vibrateEnabled,
+            alarmMode = alarmMode,
+            alarmToneUri = alarmToneUri,
+            snoozeMinutes = snoozeMinutes
+        )
+    }
+
+    fun applyBytewiseDefaultsToUpcoming() = viewModelScope.launch {
+        repo.applyBytewiseDefaultsToUpcoming()
+        showMessage("Applied Bytewise defaults to upcoming uncustomized sessions.")
     }
 
     // --- Settings & Backup ---

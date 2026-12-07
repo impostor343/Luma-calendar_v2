@@ -18,15 +18,24 @@ class AlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val alarm = LumaDatabase.getInstance(context).alarmDao().getById(alarmId)
+                val dao = LumaDatabase.getInstance(context).alarmDao()
+                val alarm = dao.getById(alarmId)
                 if (alarm != null && alarm.enabled) {
+                    val now = System.currentTimeMillis()
                     if (isDailyFire) {
+                        if (alarm.skipUntilMillis > now) {
+                            // Safety guard: this occurrence was skipped; reschedule cleanly for the next eligible slot.
+                            AlarmScheduler.schedule(context, alarm)
+                            return@launch
+                        }
                         if (AlarmDays.parse(alarm.repeatDays).isEmpty()) {
                             // One-time alarm: it has rung, so switch it off like a normal clock alarm.
-                            LumaDatabase.getInstance(context).alarmDao().upsert(alarm.copy(enabled = false))
+                            dao.upsert(alarm.copy(enabled = false, skipUntilMillis = 0L))
                         } else {
-                            // Repeating alarm: schedule the next ring on one of its weekdays.
-                            AlarmScheduler.schedule(context, alarm)
+                            // Repeating alarm: clear any consumed skip window and schedule the next weekday.
+                            val cleaned = if (alarm.skipUntilMillis != 0L) alarm.copy(skipUntilMillis = 0L) else alarm
+                            if (cleaned !== alarm) dao.upsert(cleaned)
+                            AlarmScheduler.schedule(context, cleaned)
                         }
                     }
                     ContextCompat.startForegroundService(

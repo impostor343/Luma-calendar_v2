@@ -14,6 +14,8 @@
     <string name="widget_calendar_desc">Large readable monthly calendar with colour-coded events</string>
     <string name="widget_agenda_label">Luma College &amp; Personal Agenda</string>
     <string name="widget_agenda_desc">Toggle between live College lectures &amp; attendance and Personal tasks</string>
+    <string name="widget_quote_label">Luma Quotes</string>
+    <string name="widget_quote_desc">Transparent wallpaper quotes with outlined multi-color blended typography</string>
     <string name="notification_channel_reminders">Luma Reminders</string>
     <string name="notification_channel_flash">Luma Flash Interruptions</string>
     <string name="action_mark_done">Mark Done</string>

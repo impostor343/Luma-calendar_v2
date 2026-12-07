@@ -30,12 +30,32 @@ object DailyQuoteProvider {
     fun all(context: Context): List<DailyQuote> {
         val builtIn = builtIn(context)
         val mine = CustomStore.customLines.value.map {
-            DailyQuote(it.text, it.speaker.ifBlank { "Me" }, "My line")
+            DailyQuote(it.text, it.speaker.ifBlank { "Me" }, "")
         }
         return when (CustomStore.quoteMode.value) {
             QuoteMode.BUILT_IN, QuoteMode.OFF -> builtIn
             QuoteMode.BOTH -> builtIn + mine
             QuoteMode.MINE -> if (mine.isEmpty()) builtIn else mine
+        }
+    }
+
+    /**
+     * Widget-safe quote list that ensures CustomStore is loaded from SharedPreferences
+     * even when invoked from a cold AppWidgetProvider broadcast.
+     * Follows the app's quote mode (BUILT_IN, BOTH, MINE); if the user hid home quotes (OFF)
+     * but still pinned the Quotes Widget, prefers their custom lines and falls back to built-in.
+     */
+    fun allForWidget(context: Context): List<DailyQuote> {
+        CustomStore.init(context.applicationContext)
+        val builtIn = builtIn(context)
+        val mine = CustomStore.customLines.value.map {
+            DailyQuote(it.text, it.speaker.ifBlank { "Me" }, "")
+        }
+        return when (CustomStore.quoteMode.value) {
+            QuoteMode.BUILT_IN -> builtIn
+            QuoteMode.BOTH -> builtIn + mine
+            QuoteMode.MINE -> if (mine.isEmpty()) builtIn else mine
+            QuoteMode.OFF -> if (mine.isNotEmpty()) mine else builtIn
         }
     }
 
@@ -57,9 +77,25 @@ object DailyQuoteProvider {
         return pool.random()
     }
 
+    fun randomQuoteForWidget(context: Context, avoidText: String? = null): DailyQuote {
+        val list = allForWidget(context)
+        if (list.isEmpty()) return DailyQuote("The world is cruel, yet it's also beautiful", "Luma", "")
+        val pool = if (list.size > 1 && !avoidText.isNullOrBlank()) {
+            list.filter { it.text != avoidText }.ifEmpty { list }
+        } else list
+        return pool.random()
+    }
+
     fun forDate(context: Context, date: LocalDate): DailyQuote {
         val list = all(context)
         if (list.isEmpty()) return DailyQuote("Keep going, one hour at a time.", "Luma", "")
+        val index = ((date.toEpochDay() * 7919L) % list.size + list.size).toInt() % list.size
+        return list[index]
+    }
+
+    fun forDateForWidget(context: Context, date: LocalDate): DailyQuote {
+        val list = allForWidget(context)
+        if (list.isEmpty()) return DailyQuote("The world is cruel, yet it's also beautiful", "Luma", "")
         val index = ((date.toEpochDay() * 7919L) % list.size + list.size).toInt() % list.size
         return list[index]
     }

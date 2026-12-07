@@ -75,6 +75,8 @@ class LumaRepository(private val context: Context) {
     val bytewiseCompletionsFlow: Flow<List<BytewiseCompletionEntity>> = db.bytewiseSyncDao().observeCompletions()
     val bytewisePlannedLecturesFlow: Flow<List<BytewisePlannedLectureEntity>> = db.bytewiseSyncDao().observePlannedLectures()
     val bytewiseSyncMetaFlow: Flow<List<BytewiseSyncMetaEntity>> = db.bytewiseSyncDao().observeMeta()
+    val bytewiseSessionLinksFlow: Flow<List<BytewiseSessionLinkEntity>> = db.bytewiseSyncDao().observeSessionLinks()
+    val bytewiseOutboundEventsFlow: Flow<List<BytewiseOutboundEventEntity>> = db.bytewiseSyncDao().observeOutboundEvents()
     val mascotStatesFlow: Flow<List<MascotDailyStateEntity>> = db.mascotStateDao().observeRecent()
     val mascotAlarmFlow = combine(db.mascotStateDao().observeRecent(), db.alarmDao().observeOutcomes()) { m, o -> m to o }
     val bytewiseSyncEventsFlow: Flow<List<BytewiseSyncEventLogEntity>> = db.bytewiseSyncDao().observeRecentEvents()
@@ -91,6 +93,22 @@ class LumaRepository(private val context: Context) {
                     offsetMinutes = 0,
                     useFlashInterruption = true
                 )))
+            }
+            // Ensure Bytewise Sessions default rule exists on upgrades from earlier DB versions.
+            if (existing.none { it.categoryGroup == ReminderCategoryGroup.BYTEWISE_SESSIONS.name }) {
+                db.reminderRuleDao().upsert(
+                    ReminderRuleEntity(
+                        id = "def_bytewise_sessions",
+                        eventId = null,
+                        categoryGroup = ReminderCategoryGroup.BYTEWISE_SESSIONS.name,
+                        offsetValue = ReminderCategoryGroup.BYTEWISE_SESSIONS.defaultOffsetMinutes,
+                        offsetUnit = ReminderUnit.MINUTES.name,
+                        offsetMinutes = ReminderCategoryGroup.BYTEWISE_SESSIONS.defaultOffsetMinutes,
+                        useNotification = true,
+                        useFlashInterruption = true,
+                        alarmMode = io.github.impostor343.luma.reminders.AlarmPlayer.MODE_READ_ALOUD
+                    )
+                )
             }
             return
         }
@@ -110,7 +128,14 @@ class LumaRepository(private val context: Context) {
                 offsetUnit = unit.name,
                 offsetMinutes = group.defaultOffsetMinutes,
                 useNotification = true,
-                useFlashInterruption = group == ReminderCategoryGroup.PERSONAL_TASKS || group == ReminderCategoryGroup.DEADLINES
+                useFlashInterruption = group == ReminderCategoryGroup.PERSONAL_TASKS ||
+                    group == ReminderCategoryGroup.DEADLINES ||
+                    group == ReminderCategoryGroup.BYTEWISE_SESSIONS,
+                alarmMode = if (group == ReminderCategoryGroup.BYTEWISE_SESSIONS) {
+                    io.github.impostor343.luma.reminders.AlarmPlayer.MODE_READ_ALOUD
+                } else {
+                    io.github.impostor343.luma.reminders.AlarmPlayer.MODE_NONE
+                }
             )
         }
         db.reminderRuleDao().upsertAll(defaults)
@@ -123,18 +148,97 @@ class LumaRepository(private val context: Context) {
         val oldRules = db.reminderRuleDao().getForEvent(event.id)
         ReminderScheduler.cancelForEvent(appContext, event.id, oldRules)
 
-        db.calendarEventDao().upsert(event.copy(updatedAt = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        db.calendarEventDao().upsert(event.copy(updatedAt = now))
         db.reminderRuleDao().deleteForEvent(event.id)
         val linkedRules = reminders.map { it.copy(eventId = event.id) }
         if (linkedRules.isNotEmpty()) {
             db.reminderRuleDao().upsertAll(linkedRules)
         }
+        val bwLink = db.bytewiseSyncDao().getSessionLinkByEventId(event.id)
+        if (bwLink != null && event.startTimeMinutes != null) {
+            val safeEnd = (event.endTimeMinutes ?: (event.startTimeMinutes + bwLink.durationLimitMinutes))
+                .coerceIn(event.startTimeMinutes + 15, 24 * 60 - 1)
+            db.bytewiseSyncDao().upsertSessionLink(
+                bwLink.copy(
+                    scheduledDate = event.dateIso,
+                    startTimeMinutes = event.startTimeMinutes,
+                    endTimeMinutes = safeEnd,
+                    durationLimitMinutes = (safeEnd - event.startTimeMinutes).coerceAtLeast(15),
+                    userCustomizedTiming = true,
+                    updatedAt = now
+                )
+            )
+        }
         // Task-end confirmation is independent of optional start-reminder rules.
-        ReminderScheduler.scheduleForEvent(appContext, event, linkedRules)
+        ReminderScheduler.scheduleForEvent(
+            context = appContext,
+            event = event,
+            rules = linkedRules,
+            useFlashEnd = bwLink?.useFlashEnd ?: true,
+            snoozeMinutes = bwLink?.snoozeMinutes ?: 10
+        )
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
+    /**
+     * Updates an event's start/end time directly (e.g. from Day view drag handles),
+     * keeping Bytewise session links and system reminders synchronized.
+     */
+    suspend fun rescheduleEventTime(eventId: String, newStartMinutes: Int, newEndMinutes: Int) {
+        val evt = db.calendarEventDao().getById(eventId) ?: return
+        val safeStart = newStartMinutes.coerceIn(0, 23 * 60 + 45)
+        val safeEnd = newEndMinutes.coerceIn(safeStart + 15, 24 * 60 - 1)
+        val bwLink = db.bytewiseSyncDao().getSessionLinkByEventId(eventId)
+        if (bwLink != null) {
+            val plan = db.bytewiseSyncDao().getAllPlannedLecturesSnapshot().firstOrNull { it.planItemId == bwLink.planItemId }
+            syncManager.saveBytewiseSessionPlan(
+                planItemId = bwLink.planItemId,
+                day = bwLink.day,
+                sessionId = bwLink.sessionId,
+                title = plan?.title ?: evt.title,
+                moduleName = plan?.moduleName.orEmpty(),
+                topicName = plan?.topicName.orEmpty(),
+                phase = plan?.phase.orEmpty(),
+                dayFocus = plan?.dayFocus.orEmpty(),
+                dateIso = evt.dateIso,
+                startTimeMinutes = safeStart,
+                endTimeMinutes = safeEnd,
+                remindBeforeMinutes = bwLink.remindBeforeMinutes,
+                useNotification = bwLink.useNotification,
+                useFlashStart = bwLink.useFlashStart,
+                useFlashEnd = bwLink.useFlashEnd,
+                soundEnabled = bwLink.soundEnabled,
+                vibrateEnabled = bwLink.vibrateEnabled,
+                alarmMode = bwLink.alarmMode,
+                alarmSoundUri = bwLink.alarmSoundUri,
+                snoozeMinutes = bwLink.snoozeMinutes,
+                isCompleted = evt.isCompleted
+            )
+            return
+        }
+        val updated = evt.copy(
+            startTimeMinutes = safeStart,
+            endTimeMinutes = safeEnd,
+            updatedAt = System.currentTimeMillis()
+        )
+        val rules = db.reminderRuleDao().getForEvent(eventId)
+        ReminderScheduler.cancelForEvent(appContext, eventId, rules)
+        db.calendarEventDao().upsert(updated)
+        if (!updated.isCompleted) {
+            ReminderScheduler.scheduleForEvent(appContext, updated, rules)
+        }
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun toggleEventCompleted(event: CalendarEventEntity, completed: Boolean) {
+        val bwLink = db.bytewiseSyncDao().getSessionLinkByEventId(event.id)
+        if (bwLink != null || event.category == EventCategory.BYTEWISE.name || event.id.startsWith("bw_plan_")) {
+            if (bwLink != null) {
+                syncManager.recordLumaCompletionForEvent(event.id, completed)
+                return
+            }
+        }
         val now = System.currentTimeMillis()
         db.calendarEventDao().setCompleted(event.id, completed, if (completed) now else null, now)
         val rules = db.reminderRuleDao().getForEvent(event.id)
@@ -307,7 +411,25 @@ class LumaRepository(private val context: Context) {
     }
 
     suspend fun saveReview(review: ReviewEntity) {
-        db.reviewDao().upsert(review.copy(updatedAt = System.currentTimeMillis()))
+        val persisted = review.copy(updatedAt = System.currentTimeMillis())
+        db.reviewDao().upsert(persisted)
+        val isBytewise = persisted.category == io.github.impostor343.luma.data.model.ReviewCategory.BYTEWISE.name ||
+            persisted.sourceEventId?.startsWith("bw_plan_") == true
+        if (isBytewise) {
+            val link = persisted.sourceEventId?.let { db.bytewiseSyncDao().getSessionLinkByEventId(it) }
+            val planItemId = link?.planItemId
+                ?: persisted.sourceEventId?.removePrefix("bw_plan_").orEmpty().ifBlank { "manual:${persisted.id}" }
+            val day = link?.day ?: Regex("""Day\s+(\d+)""", RegexOption.IGNORE_CASE)
+                .find(persisted.title)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+            val sessionId = link?.sessionId.orEmpty()
+                .ifBlank { if (day > 0) "D${day.toString().padStart(4, '0')}" else "" }
+            syncManager.recordBytewiseSessionReview(
+                planItemId = planItemId,
+                day = day,
+                sessionId = sessionId,
+                review = persisted
+            )
+        }
     }
 
     suspend fun saveReviews(reviews: List<ReviewEntity>) {
@@ -370,6 +492,84 @@ class LumaRepository(private val context: Context) {
 
     fun openBytewiseApp(): Boolean = syncManager.launchBytewiseApp()
 
+    suspend fun saveBytewiseSessionPlan(
+        planItemId: String,
+        day: Int,
+        sessionId: String,
+        title: String,
+        moduleName: String,
+        topicName: String,
+        phase: String,
+        dayFocus: String,
+        dateIso: String,
+        startTimeMinutes: Int,
+        endTimeMinutes: Int,
+        remindBeforeMinutes: Int,
+        useNotification: Boolean,
+        useFlashStart: Boolean,
+        useFlashEnd: Boolean,
+        soundEnabled: Boolean,
+        vibrateEnabled: Boolean,
+        alarmMode: String,
+        alarmSoundUri: String?,
+        snoozeMinutes: Int,
+        isCompleted: Boolean
+    ): BytewiseSessionLinkEntity = syncManager.saveBytewiseSessionPlan(
+        planItemId = planItemId,
+        day = day,
+        sessionId = sessionId,
+        title = title,
+        moduleName = moduleName,
+        topicName = topicName,
+        phase = phase,
+        dayFocus = dayFocus,
+        dateIso = dateIso,
+        startTimeMinutes = startTimeMinutes,
+        endTimeMinutes = endTimeMinutes,
+        remindBeforeMinutes = remindBeforeMinutes,
+        useNotification = useNotification,
+        useFlashStart = useFlashStart,
+        useFlashEnd = useFlashEnd,
+        soundEnabled = soundEnabled,
+        vibrateEnabled = vibrateEnabled,
+        alarmMode = alarmMode,
+        alarmSoundUri = alarmSoundUri,
+        snoozeMinutes = snoozeMinutes,
+        isCompleted = isCompleted
+    )
+
+    suspend fun setBytewiseSessionCompleted(
+        planItemId: String,
+        day: Int,
+        sessionId: String,
+        title: String,
+        moduleId: String = "",
+        moduleName: String = "",
+        topicId: String = "",
+        topicName: String = "",
+        phase: String = "",
+        completed: Boolean
+    ) = syncManager.setBytewiseSessionCompleted(
+        planItemId = planItemId,
+        day = day,
+        sessionId = sessionId,
+        title = title,
+        moduleId = moduleId,
+        moduleName = moduleName,
+        topicId = topicId,
+        topicName = topicName,
+        phase = phase,
+        completed = completed
+    )
+
+    suspend fun recordBytewiseMissedForEvent(eventId: String) =
+        syncManager.recordLumaMissedForEvent(eventId)
+
+    suspend fun applyBytewiseDefaultsToUpcoming() {
+        syncManager.materializePlannedLecturesToSchedule(forceApplyDefaultsToUpcomingUncustomized = true)
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
     suspend fun exportBackupJson(): String = backupManager.exportJson()
 
     suspend fun restoreBackupJson(rawJson: String): Result<Int> {
@@ -378,8 +578,16 @@ class LumaRepository(private val context: Context) {
             // Restored alarms and event reminders exist only in the database until handed back to the system scheduler.
             bundle.alarms.filter { it.enabled }.forEach { io.github.impostor343.luma.alarms.AlarmScheduler.schedule(appContext, it) }
             val remindersByEvent = bundle.reminders.filter { it.eventId != null }.groupBy { it.eventId!! }
+            val linksByEvent = bundle.bytewiseSessionLinks.associateBy { it.calendarEventId }
             bundle.events.filter { !it.isCompleted }.forEach { evt ->
-                ReminderScheduler.scheduleForEvent(appContext, evt, remindersByEvent[evt.id].orEmpty())
+                val link = linksByEvent[evt.id]
+                ReminderScheduler.scheduleForEvent(
+                    context = appContext,
+                    event = evt,
+                    rules = remindersByEvent[evt.id].orEmpty(),
+                    useFlashEnd = link?.useFlashEnd ?: true,
+                    snoozeMinutes = link?.snoozeMinutes ?: 10
+                )
             }
             LumaWidgetUpdater.refreshAll(appContext)
             bundle.events.size + bundle.semesters.size + bundle.lectures.size + bundle.reviews.size +

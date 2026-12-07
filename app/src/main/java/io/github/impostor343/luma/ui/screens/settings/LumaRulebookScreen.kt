@@ -465,14 +465,14 @@ private fun buildRulebookChapters(state: LumaUiState): List<RuleChapter> {
             metrics = listOf(
                 RuleMetric("Personal Task / Reading", fmtPts(planned[EventCategory.PERSONAL_TASK] ?: 30.0)),
                 RuleMetric("Assignment / Project / Deadline", fmtPts(planned[EventCategory.ASSIGNMENT] ?: 25.0)),
-                RuleMetric("Bytewise Session", fmtPts(PointRules.BYTEWISE_POINTS_PER_HOUR)),
+                RuleMetric("Bytewise Session (Done / Missed)", "${fmtPts(PointRules.BYTEWISE_POINTS_PER_HOUR)} / ${PointRules.BYTEWISE_MISSED_POINTS.toInt()} pts"),
                 RuleMetric("Lecture / Exam / Movie / Series", fmtPts(planned[EventCategory.COLLEGE_LECTURE] ?: 10.0)),
                 RuleMetric("Blank Hour / Skipped Item", "${fmtPts(PointRules.BLANK_POINTS_PER_HOUR)} / ${fmtPts(PointRules.SKIPPED_POINTS_PER_HOUR)}")
             ),
             rules = listOf(
                 "Points are pro-rated per minute while awake: 30 minutes of a +30 pts/hr activity earns exactly +15 points inside the block(s) it spans.",
                 "Day % equals the rounded average of all started blocks' percentages. Month % equals the average of every tracked day from your first tracked date onward.",
-                "Unplanned waking hours with zero recorded activity incur the Blank Hour rate, and scheduled items left incomplete past their end time incur the Skipped rate."
+                "Unplanned waking hours with zero recorded activity incur the Blank Hour rate, scheduled items left incomplete past their end time incur the Skipped rate, and missed planned Bytewise sessions deduct ${PointRules.BYTEWISE_MISSED_POINTS.toInt()} points."
             ),
             actionLabel = "Edit Points & Rules",
             targetSection = SettingsSection.CUSTOMIZE_RULES
@@ -714,8 +714,8 @@ private fun buildRulebookChapters(state: LumaUiState): List<RuleChapter> {
             ),
             rules = listOf(
                 "Luma ships 3 native Android widgets: Transparent Mascot, Monthly Calendar Grid, and Dual-Tab College/Personal Agenda—all updated immediately on DB or settings changes.",
-                "Bytewise sync is 100% offline and read-only via Android ContentProvider with package signature verification; Luma never writes to Bytewise.",
-                "Export Backup writes a complete JSON snapshot of events, reminders, semesters, subjects, lectures, attendance, reviews, series, and diary entries."
+                "Bytewise sync is 100% offline via signature-verified Android ContentProvider two-way IPC: Bytewise sessions support full start/end timing, pre-start reminders, end-of-session Flash checks (Completed / Not Completed / Snooze), scoring (+30/hr or -5 missed), and session reviews & notes.",
+                "Export Backup writes a complete JSON snapshot of events, reminders, semesters, subjects, lectures, attendance, reviews, series, Bytewise session plans, and diary entries."
             ),
             actionLabel = "Configure Home-Screen Widgets",
             targetSection = SettingsSection.WIDGETS

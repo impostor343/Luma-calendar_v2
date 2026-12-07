@@ -1,5 +1,7 @@
 package io.github.impostor343.luma.scoring
 
+import io.github.impostor343.luma.data.db.BytewiseCompletionEntity
+import io.github.impostor343.luma.data.db.BytewisePlannedLectureEntity
 import io.github.impostor343.luma.data.db.CalendarEventEntity
 import io.github.impostor343.luma.data.model.MascotExpression
 import org.junit.Assert.assertEquals
@@ -206,5 +208,103 @@ class LumaScoringTest {
         assertEquals("9:00 AM", LumaScoring.formatClock(540))
         assertEquals("12:00 PM", LumaScoring.formatClock(720))
         assertEquals("11:00 PM", LumaScoring.formatClock(1380))
+    }
+
+    // ---- Bytewise scoring ----
+
+    @Test fun completedPlannedBytewiseEarnsThirtyPerHourWithoutDoubleCountingCompletion() {
+        val bwEvent = CalendarEventEntity(
+            id = "bw_plan_M01:$past:1",
+            title = "Day 1: Intro",
+            category = "BYTEWISE",
+            dateIso = past,
+            startTimeMinutes = m(18),
+            endTimeMinutes = m(19),
+            isCompleted = true
+        )
+        val completion = BytewiseCompletionEntity(
+            completionId = 1L,
+            day = 1,
+            sessionId = "D0001",
+            moduleId = "M01",
+            moduleName = "Module 1",
+            topicId = "T1",
+            topicName = "Topic 1",
+            title = "Intro",
+            phase = "Phase 1",
+            completedAt = "${past}T18:45:00Z",
+            localDate = past,
+            localTime = "18:45",
+            reopenedAt = null,
+            isActive = true,
+            sourceEpoch = "ep1",
+            syncedAt = 1L
+        )
+        val s = LumaScoringInput.dayScore(
+            past, today, 0,
+            events = listOf(bwEvent),
+            freestyle = emptyList(),
+            completions = listOf(completion),
+            zone = utc
+        )!!
+        assertEquals(30.0, s.pointsBySource["Planned: Bytewise"]!!, 0.001)
+        assertFalse(s.pointsBySource.containsKey("Bytewise (unplanned)"))
+    }
+
+    @Test fun missedTimedBytewiseSessionDeductsFlatFiveRegardlessOfDuration() {
+        val thirtyMin = CalendarEventEntity(
+            id = "bw_plan_short",
+            title = "Day 2: Short",
+            category = "BYTEWISE",
+            dateIso = past,
+            startTimeMinutes = m(10),
+            endTimeMinutes = m(10, 30),
+            isCompleted = false
+        )
+        val ninetyMin = CalendarEventEntity(
+            id = "bw_plan_long",
+            title = "Day 3: Long",
+            category = "BYTEWISE",
+            dateIso = past,
+            startTimeMinutes = m(14),
+            endTimeMinutes = m(15, 30),
+            isCompleted = false
+        )
+        val s1 = LumaScoringInput.dayScore(past, today, 0, listOf(thirtyMin), emptyList(), emptyList(), utc)!!
+        val s2 = LumaScoringInput.dayScore(past, today, 0, listOf(ninetyMin), emptyList(), emptyList(), utc)!!
+        assertEquals(-5.0, s1.pointsBySource["Missed Bytewise"]!!, 0.01)
+        assertEquals(-5.0, s2.pointsBySource["Missed Bytewise"]!!, 0.01)
+    }
+
+    @Test fun pastDueUnscheduledPlannedBytewiseLectureDeductsFlatFive() {
+        val plan = BytewisePlannedLectureEntity(
+            planItemId = "M01:$past:4",
+            moduleId = "M01",
+            moduleName = "Module 1",
+            scheduledDate = past,
+            day = 4,
+            sessionId = "D0004",
+            topicId = "T4",
+            topicName = "Topic 4",
+            title = "Unscheduled Plan",
+            phase = "Phase 1",
+            estimatedTime = "45 min",
+            dayFocus = "",
+            orderInDay = 0,
+            sessionsInDay = 1,
+            planReason = "",
+            planUpdatedAt = "",
+            sourceEpoch = "ep1",
+            syncedAt = 1L
+        )
+        val s = LumaScoringInput.dayScore(
+            past, today, 0,
+            events = emptyList(),
+            freestyle = emptyList(),
+            completions = emptyList(),
+            zone = utc,
+            plannedLectures = listOf(plan)
+        )!!
+        assertEquals(-5.0, s.pointsBySource["Missed Bytewise"]!!, 0.01)
     }
 }

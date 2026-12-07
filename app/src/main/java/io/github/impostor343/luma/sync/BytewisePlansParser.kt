@@ -131,6 +131,48 @@ object BytewisePlansParser {
         return runCatching { LocalDate.parse(candidate).toString() }.getOrNull()
     }
 
+    /**
+     * Parses Bytewise estimatedTime strings like "45 min", "1.5h", "1 hr 30 min", "30-45m"
+     * into minutes clamped to 15..360. Falls back to [fallbackMinutes] when blank or unparseable.
+     */
+    fun parseEstimatedMinutes(estimatedTime: String, fallbackMinutes: Int = 60): Int {
+        val clean = estimatedTime.trim().lowercase()
+        if (clean.isBlank()) return fallbackMinutes.coerceIn(15, 360)
+
+        var total = 0.0
+        var matched = false
+
+        val hourRegex = Regex("(\\d+(?:\\.\\d+)?)\\s*(?:hours?|hrs?|h\\b)")
+        val minRegex = Regex("(\\d+(?:\\.\\d+)?)\\s*(?:minutes?|mins?|m\\b)")
+
+        val hourMatches = hourRegex.findAll(clean).toList()
+        if (hourMatches.isNotEmpty()) {
+            // If range like "1-2 hours", take the upper bound for safe time-limit planning.
+            val lastVal = hourMatches.last().groupValues[1].toDoubleOrNull()
+            if (lastVal != null) {
+                total += lastVal * 60.0
+                matched = true
+            }
+        }
+        val minMatches = minRegex.findAll(clean).toList()
+        if (minMatches.isNotEmpty()) {
+            val lastVal = minMatches.last().groupValues[1].toDoubleOrNull()
+            if (lastVal != null) {
+                total += lastVal
+                matched = true
+            }
+        }
+        if (!matched) {
+            val plain = Regex("(\\d+)").findAll(clean).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
+            if (plain != null && plain > 0) {
+                total = if (plain <= 6) plain * 60.0 else plain.toDouble()
+                matched = true
+            }
+        }
+        if (!matched || total <= 0.0) return fallbackMinutes.coerceIn(15, 360)
+        return total.toInt().coerceIn(15, 360)
+    }
+
     private fun JsonObject.optString(key: String): String {
         val prim = this[key] as? JsonPrimitive ?: return ""
         if (!prim.isString && prim.content == "null") return ""

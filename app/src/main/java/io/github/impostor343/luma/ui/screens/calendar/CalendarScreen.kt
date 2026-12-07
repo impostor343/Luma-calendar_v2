@@ -41,9 +41,9 @@ import io.github.impostor343.luma.data.model.MascotExpression
 import io.github.impostor343.luma.data.model.ReviewCategory
 import io.github.impostor343.luma.scoring.LumaScoringInput
 import io.github.impostor343.luma.security.AppLockManager
+import io.github.impostor343.luma.sync.BytewiseSyncManager
 import io.github.impostor343.luma.ui.LumaUiState
 import io.github.impostor343.luma.ui.components.*
-import io.github.impostor343.luma.ui.screens.bytewise.PlannedBytewiseLectureDialog
 import io.github.impostor343.luma.ui.theme.*
 import java.time.LocalDate
 import java.time.YearMonth
@@ -70,9 +70,13 @@ fun CalendarScreen(
     onAddEventForDate: (String) -> Unit,
     onAddEventForRange: (String, Int, Int) -> Unit = { _, _, _ -> },
     onOpenEvent: (CalendarEventEntity) -> Unit,
+    onRescheduleEvent: (String, Int, Int) -> Unit = { _, _, _ -> },
+    onQuickCreateEvent: (String, EventCategory, String, Int, Int) -> Unit = { _, _, _, _, _ -> },
+    onOpenLecture: (String, String) -> Unit = { _, _ -> },
     onOpenDiaryEntry: (DiaryEntryEntity) -> Unit,
     onAddDiaryEntry: (String) -> Unit,
-    onOpenBytewiseApp: () -> Unit = {}
+    onOpenBytewiseApp: () -> Unit = {},
+    onOpenBytewisePlan: (BytewisePlannedLectureEntity) -> Unit = {}
 ) {
     val today = remember(state.todayIso) { LocalDate.parse(state.todayIso) }
     var selectedDate by remember(initialSelectedDateIso) {
@@ -82,13 +86,18 @@ fun CalendarScreen(
     }
     var displayedMonth by remember(selectedDate) { mutableStateOf(YearMonth.from(selectedDate)) }
     var viewMode by remember { mutableStateOf(CalendarViewMode.MONTH) }
-    var selectedPlannedLecture by remember { mutableStateOf<BytewisePlannedLectureEntity?>(null) }
 
     val eventsByDate = remember(state.events) { state.events.groupBy { it.dateIso } }
+    val allEventIds = remember(state.events) { state.events.map { it.id }.toSet() }
+    val unscheduledPlannedByDate = remember(state.bytewise.plannedLectures, allEventIds) {
+        state.bytewise.plannedLectures
+            .filter { BytewiseSyncManager.eventIdForPlan(it.planItemId) !in allEventIds }
+            .groupBy { it.scheduledDate }
+    }
     val plannedByDate = remember(state.bytewise.plannedLectures) {
         state.bytewise.plannedLectures.groupBy { it.scheduledDate }
     }
-    val studyColor = categoryColor(EventCategory.READING.name, state.settings.customCategoryColors)
+    val studyColor = categoryColor(EventCategory.BYTEWISE.name, state.settings.customCategoryColors)
     val ext = LocalLumaColors.current
     val reducedMotion = rememberReducedMotion()
 
@@ -135,41 +144,43 @@ fun CalendarScreen(
             )
         }
 
-        // Centered Month Navigator: < Month Year >
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            LumaIconPillButton(
-                icon = Icons.Rounded.ChevronLeft,
-                contentDescription = "Previous month",
-                onClick = { displayedMonth = displayedMonth.minusMonths(1) },
-                modifier = Modifier.testTag("calendar_prev_month")
-            )
-
-            Text(
-                text = "${displayedMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${displayedMonth.year}",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
+        // Centered Month Navigator: < Month Year > (hidden in Day mode since Day view has its own 7-day strip)
+        if (viewMode != CalendarViewMode.DAY) {
+            Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable {
-                        selectedDate = today
-                        displayedMonth = YearMonth.from(today)
-                    }
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-            )
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                LumaIconPillButton(
+                    icon = Icons.Rounded.ChevronLeft,
+                    contentDescription = "Previous month",
+                    onClick = { displayedMonth = displayedMonth.minusMonths(1) },
+                    modifier = Modifier.testTag("calendar_prev_month")
+                )
 
-            LumaIconPillButton(
-                icon = Icons.Rounded.ChevronRight,
-                contentDescription = "Next month",
-                onClick = { displayedMonth = displayedMonth.plusMonths(1) },
-                modifier = Modifier.testTag("calendar_next_month")
-            )
+                Text(
+                    text = "${displayedMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${displayedMonth.year}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            selectedDate = today
+                            displayedMonth = YearMonth.from(today)
+                        }
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+
+                LumaIconPillButton(
+                    icon = Icons.Rounded.ChevronRight,
+                    contentDescription = "Next month",
+                    onClick = { displayedMonth = displayedMonth.plusMonths(1) },
+                    modifier = Modifier.testTag("calendar_next_month")
+                )
+            }
         }
 
         // Recessed Segmented Switch: Month | Agenda | Day | Wrap
@@ -179,7 +190,7 @@ fun CalendarScreen(
             labelFor = { it.label },
             onSelect = { viewMode = it },
             testTagPrefix = "calendar_mode_",
-            modifier = Modifier.padding(bottom = 12.dp)
+            modifier = Modifier.padding(bottom = 10.dp)
         )
 
         if (viewMode == CalendarViewMode.WRAP) {
@@ -191,10 +202,18 @@ fun CalendarScreen(
             DayHourlyPanel(
                 state = state,
                 date = selectedDate,
+                onSelectDate = { d ->
+                    selectedDate = d
+                    displayedMonth = YearMonth.from(d)
+                },
                 onOpenEvent = onOpenEvent,
+                onRescheduleEvent = onRescheduleEvent,
+                onQuickCreateEvent = onQuickCreateEvent,
                 onOpenDiaryEntry = onOpenDiaryEntry,
                 onAddRange = { s, e -> onAddEventForRange(selectedDate.toString(), s, e) },
-                onOpenPlannedLecture = { selectedPlannedLecture = it }
+                onOpenPlannedLecture = onOpenBytewisePlan,
+                onOpenLecture = onOpenLecture,
+                modifier = Modifier.weight(1f)
             )
         } else if (viewMode == CalendarViewMode.MONTH) {
             LazyColumn(
@@ -244,7 +263,7 @@ fun CalendarScreen(
                                     val isToday = date == today
                                     val isSelected = date == selectedDate
                                     val dayEvents = eventsByDate[dateIso].orEmpty()
-                                    val dayPlanned = plannedByDate[dateIso].orEmpty()
+                                    val dayPlanned = unscheduledPlannedByDate[dateIso].orEmpty()
 
                                     val circleBg by animateColorAsState(
                                         targetValue = when {
@@ -387,6 +406,7 @@ fun CalendarScreen(
                     val dateIso = selectedDate.toString()
                     val dayEvents = eventsByDate[dateIso].orEmpty()
                     val dayPlanned = plannedByDate[dateIso].orEmpty()
+                    val dayUnscheduledPlanned = unscheduledPlannedByDate[dateIso].orEmpty()
                     val dayLectures = state.activeLectures
                         .filter { it.dayOfWeek == selectedDate.dayOfWeek.value }
                         .sortedBy { it.startTimeMinutes }
@@ -409,12 +429,12 @@ fun CalendarScreen(
                             onEventClick = onOpenEvent
                         )
 
-                        if (dayPlanned.isNotEmpty()) {
+                        if (dayUnscheduledPlanned.isNotEmpty()) {
                             PlannedBytewiseDayCard(
-                                plannedLectures = dayPlanned,
+                                plannedLectures = dayUnscheduledPlanned,
                                 isPlanCompleted = state.bytewise::isPlanCompleted,
                                 studyColor = studyColor,
-                                onPlanClick = { selectedPlannedLecture = it }
+                                onPlanClick = onOpenBytewisePlan
                             )
                         }
 
@@ -708,7 +728,7 @@ fun CalendarScreen(
                 items(agendaDates, key = { it.toString() }) { date ->
                     val dateIso = date.toString()
                     val dayEvents = eventsByDate[dateIso].orEmpty()
-                    val dayPlanned = plannedByDate[dateIso].orEmpty()
+                    val dayPlanned = unscheduledPlannedByDate[dateIso].orEmpty()
                     AgendaDayRow(
                         date = date,
                         isToday = date == today,
@@ -720,25 +740,14 @@ fun CalendarScreen(
                         onDateClick = {
                             selectedDate = date
                             displayedMonth = YearMonth.from(date)
-                            viewMode = CalendarViewMode.MONTH
+                            viewMode = CalendarViewMode.DAY
                         },
                         onEventClick = onOpenEvent,
-                        onPlannedClick = { selectedPlannedLecture = it }
+                        onPlannedClick = onOpenBytewisePlan
                     )
                 }
             }
         }
-    }
-
-    selectedPlannedLecture?.let { plan ->
-        PlannedBytewiseLectureDialog(
-            plan = plan,
-            completed = state.bytewise.isPlanCompleted(plan),
-            todayIso = state.todayIso,
-            customCategoryColors = state.settings.customCategoryColors,
-            onDismiss = { selectedPlannedLecture = null },
-            onOpenBytewiseApp = onOpenBytewiseApp
-        )
     }
 }
 

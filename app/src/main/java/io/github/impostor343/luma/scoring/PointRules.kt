@@ -16,11 +16,13 @@ object PointRules {
     const val KEY_BLANK = "BLANK"
     const val KEY_SKIPPED = "SKIPPED"
     const val KEY_BYTEWISE = "BYTEWISE"
+    const val KEY_BYTEWISE_MISSED = "BYTEWISE_MISSED"
     const val KEY_OVERSLEEP = "OVERSLEEP"
 
     const val DEFAULT_BLANK = -5.0
     const val DEFAULT_SKIPPED = -5.0
     const val DEFAULT_BYTEWISE = 30.0
+    const val DEFAULT_BYTEWISE_MISSED = -5.0
     const val DEFAULT_OVERSLEEP = -2.0
 
     /** Each full waking hour with no record at all. */
@@ -31,6 +33,9 @@ object PointRules {
 
     /** A Bytewise session (Study). */
     val BYTEWISE_POINTS_PER_HOUR: Double get() = PointOverrides.get(KEY_BYTEWISE, DEFAULT_BYTEWISE)
+
+    /** Flat penalty applied when a planned Bytewise session is missed / not completed. */
+    val BYTEWISE_MISSED_POINTS: Double get() = PointOverrides.get(KEY_BYTEWISE_MISSED, DEFAULT_BYTEWISE_MISSED)
 
     /** Each hour of sleep beyond 8 hours, until the user wakes up. */
     val OVERSLEEP_POINTS_PER_HOUR: Double get() = PointOverrides.get(KEY_OVERSLEEP, DEFAULT_OVERSLEEP)
@@ -44,13 +49,15 @@ object PointRules {
         EventCategory.SERIES to 10.0,
         EventCategory.BOOK to 15.0,
         EventCategory.READING to 30.0,
+        EventCategory.BYTEWISE to DEFAULT_BYTEWISE,
         EventCategory.CUSTOM to 20.0,
         EventCategory.ASSIGNMENT to 25.0,
         EventCategory.PROJECT to 25.0,
         EventCategory.DEADLINE to 25.0
     )
 
-    fun plannedKey(category: EventCategory): String = "PLANNED_${category.name}"
+    fun plannedKey(category: EventCategory): String =
+        if (category == EventCategory.BYTEWISE) KEY_BYTEWISE else "PLANNED_${category.name}"
 
     @Volatile private var plannedCache: Pair<Int, Map<EventCategory, Double>>? = null
 

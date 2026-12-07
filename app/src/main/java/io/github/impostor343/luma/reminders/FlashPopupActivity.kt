@@ -44,7 +44,8 @@ class FlashPopupActivity : ComponentActivity() {
             category: String,
             timeText: String,
             notifId: Int,
-            taskEnd: Boolean
+            taskEnd: Boolean,
+            snoozeMinutes: Int = 10
         ): PendingIntent {
             val intent = Intent(context, FlashPopupActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -53,6 +54,7 @@ class FlashPopupActivity : ComponentActivity() {
                 putExtra(ReminderScheduler.EXTRA_CATEGORY, category)
                 putExtra(ReminderScheduler.EXTRA_TIME_TEXT, timeText)
                 putExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, notifId)
+                putExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
                 putExtra(EXTRA_TASK_END, taskEnd)
             }
             return PendingIntent.getActivity(
@@ -80,7 +82,9 @@ class FlashPopupActivity : ComponentActivity() {
         val category = intent.getStringExtra(ReminderScheduler.EXTRA_CATEGORY).orEmpty()
         val timeText = intent.getStringExtra(ReminderScheduler.EXTRA_TIME_TEXT).orEmpty()
         val notifId = intent.getIntExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, 10001)
+        val snoozeMinutes = intent.getIntExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, 10).coerceIn(1, 60)
         val taskEnd = intent.getBooleanExtra(EXTRA_TASK_END, false)
+        val isBytewise = category == EventCategory.BYTEWISE.name || eventId.startsWith("bw_plan_")
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -90,7 +94,12 @@ class FlashPopupActivity : ComponentActivity() {
             setOnClickListener { openLuma(eventId, taskEnd) }
         }
         root.addView(TextView(this).apply {
-            text = if (taskEnd) "LUMA • TASK CHECK" else "LUMA • TASK REMINDER"
+            text = when {
+                isBytewise && taskEnd -> "LUMA • BYTEWISE SESSION CHECK"
+                isBytewise -> "LUMA • BYTEWISE SESSION"
+                taskEnd -> "LUMA • TASK CHECK"
+                else -> "LUMA • TASK REMINDER"
+            }
             setTextColor(Color.rgb(160, 220, 190)); textSize = 13f
             setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
         })
@@ -108,8 +117,11 @@ class FlashPopupActivity : ComponentActivity() {
             })
         }
         root.addView(TextView(this).apply {
-            text = if (taskEnd) "The task time is over. Did you finish it?"
-                   else "Time to start this task. Choose an action below, or tap the card to open Luma."
+            text = when {
+                isBytewise && taskEnd -> "Session time limit reached. Mark Completed, Not Completed (-5 pts), or Snooze."
+                taskEnd -> "The task time is over. Did you finish it?"
+                else -> "Time to start this task. Choose an action below, or tap the card to open Luma."
+            }
             setTextColor(Color.LTGRAY); textSize = 14f; gravity = Gravity.CENTER
             setPadding(0, 24, 0, 24)
         })
@@ -129,7 +141,9 @@ class FlashPopupActivity : ComponentActivity() {
                         putExtra(ReminderScheduler.EXTRA_EVENT_ID, eventId)
                         putExtra(ReminderScheduler.EXTRA_TITLE, title)
                         putExtra(ReminderScheduler.EXTRA_CATEGORY, category)
+                        putExtra(ReminderScheduler.EXTRA_TIME_TEXT, timeText)
                         putExtra(ReminderScheduler.EXTRA_USE_FLASH, true)
+                        putExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
                         putExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, notifId)
                     })
                     finish()
@@ -137,8 +151,8 @@ class FlashPopupActivity : ComponentActivity() {
             })
         }
         if (taskEnd) {
-            action("Yes", ReminderScheduler.ACTION_TASK_YES)
-            action("No", ReminderScheduler.ACTION_TASK_NO)
+            action("Completed", ReminderScheduler.ACTION_TASK_YES)
+            action("Not Completed", ReminderScheduler.ACTION_TASK_NO)
             action("Snooze", ReminderScheduler.ACTION_TASK_SNOOZE)
         } else {
             action("Done", ReminderScheduler.ACTION_MARK_DONE)

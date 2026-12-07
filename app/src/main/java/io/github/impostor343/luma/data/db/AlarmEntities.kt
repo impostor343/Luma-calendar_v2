@@ -27,7 +27,11 @@ data class AlarmEntity(
     val enabled: Boolean,
     val soundMode: String, // TONE, READ_ALOUD, VIBRATE_ONLY
     val soundUri: String?, // used only when soundMode is TONE; null means default alarm tone
-    val repeatDays: String = ""
+    val repeatDays: String = "",
+    val vibrate: Boolean = true,
+    val snoozeMinutes: Int = 10,
+    val gradualVolume: Boolean = false,
+    val skipUntilMillis: Long = 0L
 )
 
 /** Helpers for weekday repeats. Weekdays use java.time numbering: 1 = Monday ... 7 = Sunday. */

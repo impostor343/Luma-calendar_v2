@@ -95,7 +95,9 @@ fun ReviewEditorDialog(
     }
     val isMedia = category == ReviewCategory.MOVIES || category == ReviewCategory.SERIES
     val isExam = category == ReviewCategory.EXAMS
-    val isLearning = category == ReviewCategory.LECTURES || category == ReviewCategory.STUDY_TOPICS
+    val isLearning = category == ReviewCategory.LECTURES ||
+        category == ReviewCategory.STUDY_TOPICS ||
+        category == ReviewCategory.BYTEWISE
 
     Dialog(
         onDismissRequest = onDismiss,

@@ -176,8 +176,10 @@ private class AgendaRemoteViewsFactory(
         data class SortableRow(val dateIso: String, val sortKey: Int, val row: AgendaRow.PersonalTask)
 
         val combined = mutableListOf<SortableRow>()
-        db.calendarEventDao().getInRange(todayIso, endIso)
+        val personalEvents = db.calendarEventDao().getInRange(todayIso, endIso)
             .filter { !EventCategory.fromNameOrDefault(it.category).isCollegeRelated }
+        val existingEventIds = personalEvents.map { it.id }.toSet()
+        personalEvents
             .filter { showCompleted || !it.isCompleted }
             .forEach { evt ->
                 combined.add(
@@ -190,6 +192,7 @@ private class AgendaRemoteViewsFactory(
             }
 
         val planned = db.bytewiseSyncDao().getPlannedLecturesInRange(todayIso, endIso)
+            .filter { io.github.impostor343.luma.sync.BytewiseSyncManager.eventIdForPlan(it.planItemId) !in existingEventIds }
         if (planned.isNotEmpty()) {
             val activeCompletions = db.bytewiseSyncDao().getAllCompletionsSnapshot().filter { it.isActive }
             val completedDays = activeCompletions.map { it.day }.toSet()

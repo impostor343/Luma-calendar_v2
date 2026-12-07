@@ -389,12 +389,15 @@ private fun PointsTab(notify: () -> Unit) {
     val general = listOf(
         PointRow(PointRules.KEY_BLANK, "Blank hour", "Each waking hour with nothing recorded", PointRules.DEFAULT_BLANK),
         PointRow(PointRules.KEY_SKIPPED, "Skipped plan", "Planned item not completed after its end time", PointRules.DEFAULT_SKIPPED),
-        PointRow(PointRules.KEY_BYTEWISE, "Bytewise session", "Study sessions from Bytewise", PointRules.DEFAULT_BYTEWISE),
+        PointRow(PointRules.KEY_BYTEWISE, "Bytewise session", "Completed study sessions from Bytewise (per hour)", PointRules.DEFAULT_BYTEWISE),
+        PointRow(PointRules.KEY_BYTEWISE_MISSED, "Missed Bytewise session", "Planned Bytewise session not completed (flat penalty)", PointRules.DEFAULT_BYTEWISE_MISSED),
         PointRow(PointRules.KEY_OVERSLEEP, "Oversleep", "Each hour of sleep beyond 8 hours", PointRules.DEFAULT_OVERSLEEP)
     )
-    val planned = PointRules.defaultPlanned.map { (c, d) ->
-        PointRow(PointRules.plannedKey(c), c.label, c.main.label, d)
-    }
+    val planned = PointRules.defaultPlanned
+        .filterKeys { it != EventCategory.BYTEWISE }
+        .map { (c, d) ->
+            PointRow(PointRules.plannedKey(c), c.label, c.main.label, d)
+        }
     val free = PointRules.freeEditable.map { t ->
         PointRow(PointRules.freeKey(t), t.label, null, PointRules.defaultFree(t))
     }

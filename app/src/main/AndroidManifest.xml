@@ -130,6 +130,20 @@
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
+        <!-- Widget D: Transparent Wallpaper Quotes Widget -->
+        <receiver
+            android:name=".widgets.QuoteWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_quote_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.github.impostor343.luma.WIDGET_QUOTE_SHUFFLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quote_info" />
+        </receiver>
+
         <receiver android:name=".alarms.AlarmReceiver" android:exported="false" />
         <receiver android:name=".alarms.AlarmBootReceiver" android:exported="true">
             <intent-filter>

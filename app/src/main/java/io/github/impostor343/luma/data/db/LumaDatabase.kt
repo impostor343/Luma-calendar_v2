@@ -27,11 +27,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BytewiseSyncEventLogEntity::class,
         BytewiseSyncMetaEntity::class,
         BytewisePlannedLectureEntity::class,
+        BytewiseSessionLinkEntity::class,
+        BytewiseOutboundEventEntity::class,
         DiaryEntryEntity::class,
         AlarmEntity::class,
         AlarmOutcomeEntity::class
     ],
-    version = 15,
+    version = 17,
     exportSchema = false
 )
 abstract class LumaDatabase : RoomDatabase() {
@@ -220,6 +222,73 @@ abstract class LumaDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds interactive Bytewise session schedule links and two-way outbound sync queue. */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `bytewise_session_links` (
+                        `planItemId` TEXT NOT NULL,
+                        `calendarEventId` TEXT NOT NULL,
+                        `day` INTEGER NOT NULL,
+                        `sessionId` TEXT NOT NULL,
+                        `scheduledDate` TEXT NOT NULL,
+                        `startTimeMinutes` INTEGER NOT NULL,
+                        `endTimeMinutes` INTEGER NOT NULL,
+                        `durationLimitMinutes` INTEGER NOT NULL,
+                        `remindBeforeMinutes` INTEGER NOT NULL,
+                        `useNotification` INTEGER NOT NULL,
+                        `useFlashStart` INTEGER NOT NULL,
+                        `useFlashEnd` INTEGER NOT NULL,
+                        `soundEnabled` INTEGER NOT NULL,
+                        `vibrateEnabled` INTEGER NOT NULL,
+                        `alarmMode` TEXT NOT NULL,
+                        `alarmSoundUri` TEXT,
+                        `snoozeMinutes` INTEGER NOT NULL,
+                        `linkedReviewId` TEXT,
+                        `userCustomizedTiming` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`planItemId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_session_links_calendarEventId` ON `bytewise_session_links` (`calendarEventId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_session_links_day` ON `bytewise_session_links` (`day`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_session_links_sessionId` ON `bytewise_session_links` (`sessionId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_session_links_scheduledDate` ON `bytewise_session_links` (`scheduledDate`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `bytewise_outbound_events` (
+                        `eventId` TEXT NOT NULL,
+                        `eventType` TEXT NOT NULL,
+                        `day` INTEGER NOT NULL,
+                        `sessionId` TEXT NOT NULL,
+                        `planItemId` TEXT NOT NULL,
+                        `payloadJson` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `syncedToBytewise` INTEGER NOT NULL,
+                        `syncedAt` INTEGER,
+                        PRIMARY KEY(`eventId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_outbound_events_syncedToBytewise` ON `bytewise_outbound_events` (`syncedToBytewise`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_outbound_events_createdAt` ON `bytewise_outbound_events` (`createdAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_outbound_events_day` ON `bytewise_outbound_events` (`day`)")
+            }
+        }
+
+        /** Adds standard alarm options (vibrate, snooze duration, gradual volume, skip next occurrence). */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `vibrate` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `snoozeMinutes` INTEGER NOT NULL DEFAULT 10")
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `gradualVolume` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `skipUntilMillis` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): LumaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -227,7 +296,7 @@ abstract class LumaDatabase : RoomDatabase() {
                     LumaDatabase::class.java,
                     "luma_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -36,6 +36,8 @@ data class LumaBackupBundle(
     val resultSubjects: List<ResultSubjectEntity> = emptyList(),
     val internalMarks: List<InternalMarksEntity> = emptyList(),
     val bytewisePlannedLectures: List<BytewisePlannedLectureEntity> = emptyList(),
+    val bytewiseSessionLinks: List<BytewiseSessionLinkEntity> = emptyList(),
+    val bytewiseOutboundEvents: List<BytewiseOutboundEventEntity> = emptyList(),
     /** Poster images: file name -> Base64 JPEG. Restored into the app's covers folder. */
     val coverImages: Map<String, String> = emptyMap()
 )
@@ -132,6 +134,8 @@ class BackupManager(
             resultSubjects = db.resultsDao().getSubjectsSnapshot(),
             internalMarks = db.resultsDao().getInternalSnapshot(),
             bytewisePlannedLectures = db.bytewiseSyncDao().getAllPlannedLecturesSnapshot(),
+            bytewiseSessionLinks = db.bytewiseSyncDao().getAllSessionLinksSnapshot(),
+            bytewiseOutboundEvents = db.bytewiseSyncDao().getAllOutboundEventsSnapshot(),
             coverImages = readCoverImages(coverNames)
         )
         return json.encodeToString(bundle)
@@ -166,6 +170,8 @@ class BackupManager(
         if (bundle.mascotStates.isNotEmpty()) db.mascotStateDao().upsertAll(bundle.mascotStates)
         if (bundle.bytewiseCompletions.isNotEmpty()) db.bytewiseSyncDao().upsertCompletions(bundle.bytewiseCompletions)
         if (bundle.bytewisePlannedLectures.isNotEmpty()) db.bytewiseSyncDao().upsertPlannedLectures(bundle.bytewisePlannedLectures)
+        if (bundle.bytewiseSessionLinks.isNotEmpty()) db.bytewiseSyncDao().upsertSessionLinks(bundle.bytewiseSessionLinks)
+        if (bundle.bytewiseOutboundEvents.isNotEmpty()) db.bytewiseSyncDao().upsertOutboundEvents(bundle.bytewiseOutboundEvents)
         if (bundle.bytewiseMeta.isNotEmpty()) db.bytewiseSyncDao().putAllMeta(bundle.bytewiseMeta)
 
         return Result.success(bundle)

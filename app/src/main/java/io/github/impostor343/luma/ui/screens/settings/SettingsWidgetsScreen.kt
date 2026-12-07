@@ -4,7 +4,10 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,11 +21,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.impostor343.luma.data.model.MascotExpression
+import io.github.impostor343.luma.data.prefs.CustomStore
 import io.github.impostor343.luma.data.prefs.LumaPreferences
+import io.github.impostor343.luma.data.prefs.QuoteMode
 import io.github.impostor343.luma.ui.LumaUiState
 import io.github.impostor343.luma.ui.components.LumaCard
 import io.github.impostor343.luma.ui.components.LumaDivider
@@ -38,6 +48,14 @@ import io.github.impostor343.luma.ui.theme.MonoFontFamily
 import io.github.impostor343.luma.widgets.AgendaWidgetProvider
 import io.github.impostor343.luma.widgets.MascotWidgetProvider
 import io.github.impostor343.luma.widgets.MonthlyCalendarWidgetProvider
+import io.github.impostor343.luma.widgets.QuoteBlendPalette
+import io.github.impostor343.luma.widgets.QuoteFontStyle
+import io.github.impostor343.luma.widgets.QuoteLayoutStyle
+import io.github.impostor343.luma.widgets.QuoteOutlineStyle
+import io.github.impostor343.luma.widgets.QuoteTextSize
+import io.github.impostor343.luma.widgets.QuoteWidgetProvider
+import io.github.impostor343.luma.widgets.QuoteWidgetRenderer
+import io.github.impostor343.luma.widgets.QuoteWidgetStyle
 
 @Composable
 fun SettingsWidgetsScreen(
@@ -84,7 +102,22 @@ fun SettingsWidgetsScreen(
             appWidgetMgr.getAppWidgetIds(ComponentName(context, AgendaWidgetProvider::class.java)).size
         }.getOrDefault(0)
     }
-    val totalPinned = mascotCount + calCount + agendaCount
+    val quoteCount = remember(state.settings) {
+        runCatching {
+            appWidgetMgr.getAppWidgetIds(ComponentName(context, QuoteWidgetProvider::class.java)).size
+        }.getOrDefault(0)
+    }
+    val totalPinned = mascotCount + calCount + agendaCount + quoteCount
+
+    var quoteStyle by remember { mutableStateOf(QuoteWidgetRenderer.loadStyle(context)) }
+    var previewQuote by remember { mutableStateOf(QuoteWidgetProvider.resolveCurrentQuote(context)) }
+    var previewBackdrop by remember { mutableStateOf("sunset") }
+
+    fun updateQuoteStyle(next: QuoteWidgetStyle) {
+        quoteStyle = next
+        QuoteWidgetRenderer.saveStyle(context, next)
+        onRefreshWidgets()
+    }
 
     fun pinWidget(providerClass: Class<*>, label: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetMgr.isRequestPinAppWidgetSupported) {
@@ -146,6 +179,7 @@ fun SettingsWidgetsScreen(
                     WidgetCountTile("Companion", mascotCount, Modifier.weight(1f))
                     WidgetCountTile("Calendar", calCount, Modifier.weight(1f))
                     WidgetCountTile("Agenda", agendaCount, Modifier.weight(1f))
+                    WidgetCountTile("Quotes", quoteCount, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
                 LumaPrimaryButton(
@@ -476,6 +510,223 @@ fun SettingsWidgetsScreen(
                     icon = Icons.Rounded.AddToHomeScreen,
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+        }
+
+        // 4. Transparent Wallpaper Quotes Widget
+        item {
+            val density = LocalDensity.current.density
+            val quoteMode = CustomStore.quoteMode.value
+            val customLineCount = CustomStore.customLines.value.size
+            val sourceSummary = when (quoteMode) {
+                QuoteMode.BUILT_IN -> "Source: Built-in quotes (from Customize)"
+                QuoteMode.BOTH -> "Source: Built-in + $customLineCount of your lines"
+                QuoteMode.MINE -> if (customLineCount > 0) "Source: Your $customLineCount custom lines" else "Source: My lines (add lines in Customize)"
+                QuoteMode.OFF -> if (customLineCount > 0) "Home card hidden · widget uses your $customLineCount lines" else "Home card hidden · widget uses built-in lines"
+            }
+
+            val previewBitmap = remember(previewQuote.text, quoteStyle, density) {
+                QuoteWidgetRenderer.renderQuoteBitmap(
+                    quoteText = previewQuote.text,
+                    style = quoteStyle,
+                    widthPx = (320 * density).toInt().coerceIn(480, 960),
+                    heightPx = (180 * density).toInt().coerceIn(270, 540),
+                    density = density
+                )
+            }
+
+            val backdropBrush = remember(previewBackdrop) {
+                when (previewBackdrop) {
+                    "bright" -> Brush.linearGradient(
+                        listOf(Color(0xFFE0F2FE), Color(0xFFFEF3C7), Color(0xFFFCE7F3))
+                    )
+                    "night" -> Brush.linearGradient(
+                        listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF312E81))
+                    )
+                    else -> Brush.linearGradient(
+                        listOf(Color(0xFF3B1D5E), Color(0xFF9D3C72), Color(0xFFE88D67))
+                    )
+                }
+            }
+
+            LumaCard {
+                SettingsSectionHeading(icon = Icons.Rounded.FormatQuote, title = "Wallpaper Quotes Widget")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Transparent home-screen quotes with crisp text outlines, spacious poetic rhythm, and multi-color blends. Follows your quote source in Settings → Customize.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                LumaPillBadge(
+                    label = sourceSummary,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                // Live transparent widget preview over switchable wallpaper backdrops
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(188.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(backdropBrush)
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        bitmap = previewBitmap.asImageBitmap(),
+                        contentDescription = "Quotes widget preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Test wallpaper:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    listOf("bright" to "Bright", "sunset" to "Colorful", "night" to "Dark").forEach { (key, label) ->
+                        LumaFilterPill(
+                            label = label,
+                            selected = previewBackdrop == key,
+                            onClick = { previewBackdrop = key }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                LumaDivider()
+                Spacer(Modifier.height(10.dp))
+
+                Text("Color Blend Palette", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(QuoteBlendPalette.entries) { palette ->
+                        val selected = quoteStyle.palette == palette
+                        val swatchColors = palette.colors.map { Color(it) }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else ext.cardSoftBg,
+                            border = BorderStroke(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { updateQuoteStyle(quoteStyle.copy(palette = palette)) }
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(22.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Brush.horizontalGradient(swatchColors))
+                                        .border(1.dp, Color(palette.darkOutline).copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                                )
+                                Text(
+                                    text = palette.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text("Text Outline", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(QuoteOutlineStyle.entries) { outline ->
+                        LumaFilterPill(
+                            label = outline.label,
+                            selected = quoteStyle.outline == outline,
+                            onClick = { updateQuoteStyle(quoteStyle.copy(outline = outline)) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text("Spacious Layout", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LumaSegmentedControl(
+                    items = QuoteLayoutStyle.entries,
+                    selected = quoteStyle.layout,
+                    labelFor = {
+                        when (it) {
+                            QuoteLayoutStyle.STAGGERED -> "Staggered"
+                            QuoteLayoutStyle.CENTERED -> "Centered"
+                            QuoteLayoutStyle.LEFT_EDITORIAL -> "Editorial"
+                        }
+                    },
+                    onSelect = { updateQuoteStyle(quoteStyle.copy(layout = it)) }
+                )
+
+                Spacer(Modifier.height(12.dp))
+                Text("Typography", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LumaSegmentedControl(
+                    items = QuoteFontStyle.entries,
+                    selected = quoteStyle.font,
+                    labelFor = { it.label },
+                    onSelect = { updateQuoteStyle(quoteStyle.copy(font = it)) }
+                )
+
+                Spacer(Modifier.height(12.dp))
+                Text("Text Size", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LumaSegmentedControl(
+                    items = QuoteTextSize.entries,
+                    selected = quoteStyle.textSize,
+                    labelFor = { it.label },
+                    onSelect = { updateQuoteStyle(quoteStyle.copy(textSize = it)) }
+                )
+
+                Spacer(Modifier.height(12.dp))
+                Text("Tap Action", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LumaSegmentedControl(
+                    items = listOf(QuoteWidgetStyle.TAP_SHUFFLE, QuoteWidgetStyle.TAP_HOME),
+                    selected = quoteStyle.tapAction,
+                    labelFor = { if (it == QuoteWidgetStyle.TAP_SHUFFLE) "Next Quote" else "Open Luma" },
+                    onSelect = { updateQuoteStyle(quoteStyle.copy(tapAction = it)) }
+                )
+
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    LumaSecondaryButton(
+                        text = "Next Quote",
+                        onClick = {
+                            previewQuote = QuoteWidgetProvider.shuffleAndRefresh(context)
+                        },
+                        icon = Icons.Rounded.Shuffle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    LumaTonalButton(
+                        text = "Pin Widget",
+                        onClick = { pinWidget(QuoteWidgetProvider::class.java, "Wallpaper Quotes") },
+                        icon = Icons.Rounded.AddToHomeScreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }

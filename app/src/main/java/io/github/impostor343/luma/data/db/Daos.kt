@@ -224,6 +224,9 @@ interface ReviewDao {
     @Query("SELECT * FROM reviews ORDER BY dateIso DESC, createdAt DESC")
     suspend fun getAllSnapshot(): List<ReviewEntity>
 
+    @Query("SELECT * FROM reviews WHERE sourceEventId = :sourceEventId ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun getBySourceEventId(sourceEventId: String): ReviewEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(review: ReviewEntity)
 
@@ -268,6 +271,12 @@ interface BytewiseSyncDao {
 
     @Query("SELECT * FROM bytewise_completions")
     suspend fun getAllCompletionsSnapshot(): List<BytewiseCompletionEntity>
+
+    @Query("SELECT * FROM bytewise_completions WHERE day = :day ORDER BY completedAt DESC, completionId DESC LIMIT 1")
+    suspend fun findCompletionByDay(day: Int): BytewiseCompletionEntity?
+
+    @Query("SELECT * FROM bytewise_completions WHERE sessionId = :sessionId ORDER BY completedAt DESC, completionId DESC LIMIT 1")
+    suspend fun findCompletionBySessionId(sessionId: String): BytewiseCompletionEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCompletion(record: BytewiseCompletionEntity)
@@ -366,6 +375,55 @@ interface BytewiseSyncDao {
         putMeta(BytewiseSyncMetaEntity("last_error", ""))
         putMeta(BytewiseSyncMetaEntity("connection_status", "Connected & Synced"))
     }
+
+    // ---- Interactive Session Links ----
+
+    @Query("SELECT * FROM bytewise_session_links ORDER BY scheduledDate ASC, startTimeMinutes ASC")
+    fun observeSessionLinks(): Flow<List<BytewiseSessionLinkEntity>>
+
+    @Query("SELECT * FROM bytewise_session_links")
+    suspend fun getAllSessionLinksSnapshot(): List<BytewiseSessionLinkEntity>
+
+    @Query("SELECT * FROM bytewise_session_links WHERE planItemId = :planItemId LIMIT 1")
+    suspend fun getSessionLinkByPlanId(planItemId: String): BytewiseSessionLinkEntity?
+
+    @Query("SELECT * FROM bytewise_session_links WHERE calendarEventId = :calendarEventId LIMIT 1")
+    suspend fun getSessionLinkByEventId(calendarEventId: String): BytewiseSessionLinkEntity?
+
+    @Query("SELECT * FROM bytewise_session_links WHERE day = :day")
+    suspend fun getSessionLinksForDay(day: Int): List<BytewiseSessionLinkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSessionLink(link: BytewiseSessionLinkEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSessionLinks(links: List<BytewiseSessionLinkEntity>)
+
+    @Query("DELETE FROM bytewise_session_links WHERE planItemId = :planItemId")
+    suspend fun deleteSessionLink(planItemId: String)
+
+    // ---- Outbound Two-Way Sync Queue (Luma -> Bytewise) ----
+
+    @Query("SELECT * FROM bytewise_outbound_events ORDER BY createdAt DESC LIMIT 100")
+    fun observeOutboundEvents(): Flow<List<BytewiseOutboundEventEntity>>
+
+    @Query("SELECT * FROM bytewise_outbound_events WHERE syncedToBytewise = 0 ORDER BY createdAt ASC")
+    suspend fun getPendingOutboundEvents(): List<BytewiseOutboundEventEntity>
+
+    @Query("SELECT * FROM bytewise_outbound_events ORDER BY createdAt ASC")
+    suspend fun getAllOutboundEventsSnapshot(): List<BytewiseOutboundEventEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOutboundEvent(event: BytewiseOutboundEventEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOutboundEvents(events: List<BytewiseOutboundEventEntity>)
+
+    @Query("UPDATE bytewise_outbound_events SET syncedToBytewise = 1, syncedAt = :syncedAt WHERE eventId = :eventId")
+    suspend fun markOutboundSynced(eventId: String, syncedAt: Long)
+
+    @Query("UPDATE bytewise_outbound_events SET syncedToBytewise = 1, syncedAt = :syncedAt WHERE eventId IN (:eventIds)")
+    suspend fun markOutboundEventsSynced(eventIds: List<String>, syncedAt: Long)
 }
 
 @Dao

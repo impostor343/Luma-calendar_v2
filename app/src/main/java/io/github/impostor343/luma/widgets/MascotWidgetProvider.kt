@@ -74,6 +74,7 @@ class MascotWidgetProvider : AppWidgetProvider() {
                     } else false
 
                     val allCompletions = db.bytewiseSyncDao().getAllCompletionsSnapshot()
+                    val allPlanned = db.bytewiseSyncDao().getAllPlannedLecturesSnapshot()
                     val allFreestyle = db.freestyleLogDao().getAllSnapshot()
                     val dayScores = ProductivityInputBuilder.recentDayScores(
                         todayIso = todayIso,
@@ -85,10 +86,12 @@ class MascotWidgetProvider : AppWidgetProvider() {
                     val scoringZone = LumaTime.zone()
                     val nowMinuteNow = ProductivityInputBuilder.nowMinuteOfDay()
                     val todayPercent = LumaScoringInput.dayScore(
-                        todayIso, todayIso, nowMinuteNow, events, allFreestyle, allCompletions, scoringZone, sleeps
+                        todayIso, todayIso, nowMinuteNow, events, allFreestyle, allCompletions, scoringZone, sleeps,
+                        plannedLectures = allPlanned
                     )?.percent
                     val monthPercentNow = LumaScoringInput.allMonths(
-                        todayIso, nowMinuteNow, events, allFreestyle, allCompletions, scoringZone, sleeps
+                        todayIso, nowMinuteNow, events, allFreestyle, allCompletions, scoringZone, sleeps,
+                        plannedLectures = allPlanned
                     ).firstOrNull()?.percent
 
                     val examInfo = ExamMood.evaluate(events, todayIso, nowMinuteNow)

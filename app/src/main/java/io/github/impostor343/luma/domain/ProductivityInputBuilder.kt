@@ -52,7 +52,8 @@ object ProductivityInputBuilder {
         EventCategory.COLLEGE_LECTURE.name,
         EventCategory.COLLEGE_EXAM.name,
         EventCategory.ASSIGNMENT.name,
-        EventCategory.DEADLINE.name
+        EventCategory.DEADLINE.name,
+        EventCategory.BYTEWISE.name
     )
 
     /** Current minute of the day on the device clock (0..1439). */
@@ -69,7 +70,7 @@ object ProductivityInputBuilder {
         when (EventCategory.fromNameOrDefault(category)) {
             EventCategory.COLLEGE_LECTURE, EventCategory.COLLEGE_EXAM,
             EventCategory.ASSIGNMENT, EventCategory.DEADLINE -> TimeBucket.RESPONSIBILITY
-            EventCategory.PERSONAL_TASK, EventCategory.PROJECT -> TimeBucket.PRODUCTIVE
+            EventCategory.PERSONAL_TASK, EventCategory.PROJECT, EventCategory.BYTEWISE -> TimeBucket.PRODUCTIVE
             EventCategory.WORKING_DAY, EventCategory.HOLIDAY -> TimeBucket.LEISURE
             else -> TimeBucket.LEISURE
         }

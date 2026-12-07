@@ -172,4 +172,15 @@ class BytewisePlansParserTest {
         assertTrue(BytewisePlansParser.isCompleted(items[2], emptySet(), setOf("CUSTOM_9")))
         assertFalse(BytewisePlansParser.isCompleted(items[2], emptySet(), emptySet()))
     }
+
+    @Test
+    fun parsesEstimatedDurationStringsWithSafeFallback() {
+        assertEquals(45, BytewisePlansParser.parseEstimatedMinutes("45 min"))
+        assertEquals(90, BytewisePlansParser.parseEstimatedMinutes("1.5h"))
+        assertEquals(90, BytewisePlansParser.parseEstimatedMinutes("1 hr 30 min"))
+        assertEquals(45, BytewisePlansParser.parseEstimatedMinutes("30-45m"))
+        assertEquals(120, BytewisePlansParser.parseEstimatedMinutes("2 hours"))
+        assertEquals(60, BytewisePlansParser.parseEstimatedMinutes("", fallbackMinutes = 60))
+        assertEquals(50, BytewisePlansParser.parseEstimatedMinutes("unparseable", fallbackMinutes = 50))
+    }
 }

@@ -25,9 +25,17 @@ class BootReceiver : BroadcastReceiver() {
                 val db = LumaDatabase.getInstance(context)
                 val events = db.calendarEventDao().getAllSnapshot()
                 val allRules = db.reminderRuleDao().getAllSnapshot().groupBy { it.eventId }
+                val bwLinks = db.bytewiseSyncDao().getAllSessionLinksSnapshot().associateBy { it.calendarEventId }
                 for (event in events) {
                     if (!event.isCompleted) {
-                        ReminderScheduler.scheduleForEvent(context, event, allRules[event.id].orEmpty())
+                        val link = bwLinks[event.id]
+                        ReminderScheduler.scheduleForEvent(
+                            context = context,
+                            event = event,
+                            rules = allRules[event.id].orEmpty(),
+                            useFlashEnd = link?.useFlashEnd ?: true,
+                            snoozeMinutes = link?.snoozeMinutes ?: 10
+                        )
                     }
                 }
                 val prefs = io.github.impostor343.luma.data.prefs.LumaPreferences(context)

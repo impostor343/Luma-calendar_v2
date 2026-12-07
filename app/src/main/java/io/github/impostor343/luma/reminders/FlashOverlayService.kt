@@ -74,7 +74,8 @@ class FlashOverlayService : Service() {
             timeText: String,
             notifId: Int,
             useFlash: Boolean,
-            taskEnd: Boolean
+            taskEnd: Boolean,
+            snoozeMinutes: Int = 10
         ) {
             val intent = Intent(context, FlashOverlayService::class.java).apply {
                 putExtra(ReminderScheduler.EXTRA_EVENT_ID, eventId)
@@ -83,6 +84,7 @@ class FlashOverlayService : Service() {
                 putExtra(ReminderScheduler.EXTRA_TIME_TEXT, timeText)
                 putExtra(ReminderScheduler.EXTRA_USE_FLASH, useFlash)
                 putExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, notifId)
+                putExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
                 putExtra(EXTRA_TASK_END, taskEnd)
             }
             ContextCompat.startForegroundService(context, intent)
@@ -127,6 +129,8 @@ class FlashOverlayService : Service() {
         val taskEnd = source.getBooleanExtra(EXTRA_TASK_END, false)
         val timeText = source.getStringExtra(ReminderScheduler.EXTRA_TIME_TEXT).orEmpty()
         val notifId = source.getIntExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, 10001)
+        val snoozeMinutes = source.getIntExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, 10).coerceIn(1, 60)
+        val isBytewise = category == EventCategory.BYTEWISE.name || eventId.startsWith("bw_plan_")
         val categoryLabel = EventCategory.fromNameOrDefault(category).label
         val pad = if (taskEnd) 64 else 28
 
@@ -138,7 +142,12 @@ class FlashOverlayService : Service() {
             gravity = if (taskEnd) Gravity.CENTER else Gravity.START
         }
         card.addView(TextView(this).apply {
-            text = if (taskEnd) "LUMA • TASK CHECK" else "LUMA • TASK REMINDER"
+            text = when {
+                isBytewise && taskEnd -> "LUMA • BYTEWISE SESSION CHECK"
+                isBytewise -> "LUMA • BYTEWISE SESSION"
+                taskEnd -> "LUMA • TASK CHECK"
+                else -> "LUMA • TASK REMINDER"
+            }
             setTextColor(Color.rgb(160, 220, 190)); textSize = 12f
             setTypeface(null, Typeface.BOLD)
         })
@@ -154,8 +163,12 @@ class FlashOverlayService : Service() {
             })
         }
         card.addView(TextView(this).apply {
-            text = if (taskEnd) "The task time is over. Did you finish it?"
-                   else "Time to start this task. Tap Done when finished, or Dismiss just to acknowledge it."
+            text = when {
+                isBytewise && taskEnd -> "Session time limit reached. Mark Completed (review & notes next), Not Completed (-5 pts), or Snooze."
+                taskEnd -> "The task time is over. Did you finish it?"
+                isBytewise -> "Time for your planned Bytewise session. Tap Done when finished, or Dismiss to start studying."
+                else -> "Time to start this task. Tap Done when finished, or Dismiss just to acknowledge it."
+            }
             setTextColor(Color.LTGRAY); textSize = 14f; setPadding(0, 12, 0, 12)
         })
 
@@ -169,7 +182,9 @@ class FlashOverlayService : Service() {
                         putExtra(ReminderScheduler.EXTRA_EVENT_ID, eventId)
                         putExtra(ReminderScheduler.EXTRA_TITLE, title)
                         putExtra(ReminderScheduler.EXTRA_CATEGORY, category)
+                        putExtra(ReminderScheduler.EXTRA_TIME_TEXT, timeText)
                         putExtra(ReminderScheduler.EXTRA_USE_FLASH, useFlash)
+                        putExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
                         putExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, notifId)
                     }
                     sendBroadcast(broadcast)
@@ -178,8 +193,8 @@ class FlashOverlayService : Service() {
             })
         }
         if (taskEnd) {
-            action("Yes", ReminderScheduler.ACTION_TASK_YES)
-            action("No", ReminderScheduler.ACTION_TASK_NO)
+            action("Completed", ReminderScheduler.ACTION_TASK_YES)
+            action("Not Completed", ReminderScheduler.ACTION_TASK_NO)
             action("Snooze", ReminderScheduler.ACTION_TASK_SNOOZE)
         } else {
             action("Done", ReminderScheduler.ACTION_MARK_DONE)

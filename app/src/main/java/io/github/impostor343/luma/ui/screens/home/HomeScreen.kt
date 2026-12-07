@@ -37,7 +37,7 @@ import io.github.impostor343.luma.data.db.BytewisePlannedLectureEntity
 import io.github.impostor343.luma.data.db.CalendarEventEntity
 import io.github.impostor343.luma.data.db.FreestyleLogEntity
 import io.github.impostor343.luma.data.db.TimetableLectureEntity
-import io.github.impostor343.luma.ui.screens.bytewise.PlannedBytewiseLectureDialog
+import io.github.impostor343.luma.sync.BytewiseSyncManager
 import io.github.impostor343.luma.data.model.AttendanceStatus
 import io.github.impostor343.luma.data.model.EventCategory
 import io.github.impostor343.luma.data.model.FreestyleActivityType
@@ -92,6 +92,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenBytewise: () -> Unit = {},
     onOpenBytewiseApp: () -> Unit = {},
+    onOpenBytewisePlan: (BytewisePlannedLectureEntity) -> Unit = {},
     onSetFreestyleState: (FreestyleState) -> Unit,
     onLogFreestyle: (List<FreestyleSplit>, String) -> Unit,
     onDeleteFreestyle: (String) -> Unit,
@@ -137,8 +138,6 @@ fun HomeScreen(
                 LumaScoringInput.countsForProgress(it.category)
         }
     }
-    var selectedPlannedLecture by remember { mutableStateOf<BytewisePlannedLectureEntity?>(null) }
-
     val bytewiseTodayCount = remember(state.bytewise.allCompletions, state.todayIso) {
         state.bytewise.allCompletions
             .filter { it.isActive && it.localDate == state.todayIso }
@@ -147,6 +146,10 @@ fun HomeScreen(
     }
     val todayPlannedBytewise = remember(state.bytewise.plannedLectures, state.todayIso) {
         state.bytewise.plannedForDate(state.todayIso)
+    }
+    val todayEventIds = remember(todayEvents) { todayEvents.map { it.id }.toSet() }
+    val todayUnscheduledBytewise = remember(todayPlannedBytewise, todayEventIds) {
+        todayPlannedBytewise.filter { BytewiseSyncManager.eventIdForPlan(it.planItemId) !in todayEventIds }
     }
     val todayPlannedDoneCount = remember(todayPlannedBytewise, state.bytewise.activeCompletedDays, state.bytewise.activeCompletedSessionIds) {
         todayPlannedBytewise.count { state.bytewise.isPlanCompleted(it) }
@@ -162,7 +165,7 @@ fun HomeScreen(
             else -> "$bytewiseTodayCount today"
         }
     }
-    val studyColor = categoryColor(EventCategory.READING.name, state.settings.customCategoryColors)
+    val studyColor = categoryColor(EventCategory.BYTEWISE.name, state.settings.customCategoryColors)
 
     val subjectsById = remember(state.activeSubjects) { state.activeSubjects.associateBy { it.id } }
     val todayAttendanceByLecture = remember(state.activeAttendance, state.todayIso) {
@@ -175,14 +178,14 @@ fun HomeScreen(
     val unifiedTimeline = remember(
         todayEvents,
         todayLectures,
-        todayPlannedBytewise,
+        todayUnscheduledBytewise,
         state.bytewise.activeCompletedDays,
         state.bytewise.activeCompletedSessionIds,
         subjectsById,
         todayAttendanceByLecture
     ) {
         val list = mutableListOf<TodayTimelineItem>()
-        todayPlannedBytewise.forEach { plan ->
+        todayUnscheduledBytewise.forEach { plan ->
             list.add(
                 TodayTimelineItem.BytewisePlanItem(
                     plan = plan,
@@ -729,7 +732,7 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable { selectedPlannedLecture = plan }
+                                            .clickable { onOpenBytewisePlan(plan) }
                                             .padding(horizontal = 4.dp, vertical = 10.dp)
                                             .testTag("home_bytewise_plan_${plan.planItemId}"),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -787,7 +790,7 @@ fun HomeScreen(
                                             }
                                         }
                                         LumaPillBadge(
-                                            label = if (done) "Done" else EventCategory.READING.label,
+                                            label = if (done) "Done" else EventCategory.BYTEWISE.label,
                                             color = badgeColor
                                         )
                                     }
@@ -843,17 +846,6 @@ fun HomeScreen(
                 onLogFreestyle(splits, notes)
                 showFreestyleLogDialog = false
             }
-        )
-    }
-
-    selectedPlannedLecture?.let { plan ->
-        PlannedBytewiseLectureDialog(
-            plan = plan,
-            completed = state.bytewise.isPlanCompleted(plan),
-            todayIso = state.todayIso,
-            customCategoryColors = state.settings.customCategoryColors,
-            onDismiss = { selectedPlannedLecture = null },
-            onOpenBytewiseApp = onOpenBytewiseApp
         )
     }
 }

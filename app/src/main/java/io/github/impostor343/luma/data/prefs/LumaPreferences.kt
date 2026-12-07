@@ -76,8 +76,38 @@ data class UserSettings(
     val widgetAgendaShowCompleted: Boolean = true,
     val widgetAgendaHorizonDays: Int = 7,
     val widgetAgendaMaxItems: Int = 15,
+    // Bytewise Session Defaults
+    val bytewiseAutoSchedulePlanned: Boolean = true,
+    val bytewiseDefaultStartMinutes: Int = 19 * 60,
+    val bytewiseDefaultDurationMinutes: Int = 60,
+    val bytewiseUseEstimatedDuration: Boolean = true,
+    val bytewiseDefaultRemindBeforeMinutes: Int = 15,
+    val bytewiseDefaultNotification: Boolean = true,
+    val bytewiseDefaultFlashStart: Boolean = true,
+    val bytewiseDefaultFlashEnd: Boolean = true,
+    val bytewiseDefaultVibrate: Boolean = true,
+    val bytewiseDefaultSound: Boolean = true,
+    val bytewiseDefaultAlarmMode: String = "READ_ALOUD",
+    val bytewiseDefaultAlarmToneUri: String = "",
+    val bytewiseDefaultSnoozeMinutes: Int = 10,
     /** Goes up whenever Customize settings change, so scores and the mascot are recalculated. */
     val customRevision: Int = 0
+)
+
+data class BytewiseSessionDefaults(
+    val autoSchedulePlanned: Boolean = true,
+    val defaultStartMinutes: Int = 19 * 60,
+    val defaultDurationMinutes: Int = 60,
+    val useEstimatedDuration: Boolean = true,
+    val remindBeforeMinutes: Int = 15,
+    val useNotification: Boolean = true,
+    val useFlashStart: Boolean = true,
+    val useFlashEnd: Boolean = true,
+    val vibrateEnabled: Boolean = true,
+    val soundEnabled: Boolean = true,
+    val alarmMode: String = "READ_ALOUD",
+    val alarmToneUri: String = "",
+    val snoozeMinutes: Int = 10
 )
 
 class LumaPreferences(private val context: Context) {
@@ -135,6 +165,19 @@ class LumaPreferences(private val context: Context) {
             widgetAgendaShowCompleted = p[KEY_WIDGET_AGENDA_SHOW_DONE] ?: true,
             widgetAgendaHorizonDays = (p[KEY_WIDGET_AGENDA_HORIZON] ?: 7).coerceIn(1, 30),
             widgetAgendaMaxItems = (p[KEY_WIDGET_AGENDA_MAX_ITEMS] ?: 15).coerceIn(3, 40),
+            bytewiseAutoSchedulePlanned = p[KEY_BW_AUTO_SCHEDULE] ?: true,
+            bytewiseDefaultStartMinutes = (p[KEY_BW_DEFAULT_START] ?: (19 * 60)).coerceIn(0, 23 * 60 + 45),
+            bytewiseDefaultDurationMinutes = (p[KEY_BW_DEFAULT_DURATION] ?: 60).coerceIn(15, 360),
+            bytewiseUseEstimatedDuration = p[KEY_BW_USE_ESTIMATED] ?: true,
+            bytewiseDefaultRemindBeforeMinutes = (p[KEY_BW_REMIND_BEFORE] ?: 15).coerceIn(0, 1440),
+            bytewiseDefaultNotification = p[KEY_BW_NOTIFICATION] ?: true,
+            bytewiseDefaultFlashStart = p[KEY_BW_FLASH_START] ?: true,
+            bytewiseDefaultFlashEnd = p[KEY_BW_FLASH_END] ?: true,
+            bytewiseDefaultVibrate = p[KEY_BW_VIBRATE] ?: true,
+            bytewiseDefaultSound = p[KEY_BW_SOUND] ?: true,
+            bytewiseDefaultAlarmMode = p[KEY_BW_ALARM_MODE] ?: "READ_ALOUD",
+            bytewiseDefaultAlarmToneUri = p[KEY_BW_ALARM_TONE_URI] ?: "",
+            bytewiseDefaultSnoozeMinutes = (p[KEY_BW_SNOOZE_MINS] ?: 10).coerceIn(1, 60),
             customRevision = p[KEY_CUSTOM_REV] ?: 0
         )
     }
@@ -375,6 +418,99 @@ class LumaPreferences(private val context: Context) {
         }
     }
 
+    suspend fun updateBytewiseSessionDefaults(
+        autoSchedulePlanned: Boolean? = null,
+        defaultStartMinutes: Int? = null,
+        defaultDurationMinutes: Int? = null,
+        useEstimatedDuration: Boolean? = null,
+        remindBeforeMinutes: Int? = null,
+        useNotification: Boolean? = null,
+        useFlashStart: Boolean? = null,
+        useFlashEnd: Boolean? = null,
+        vibrateEnabled: Boolean? = null,
+        soundEnabled: Boolean? = null,
+        alarmMode: String? = null,
+        alarmToneUri: String? = null,
+        snoozeMinutes: Int? = null
+    ) {
+        val editor = widgetPrefs.edit()
+        context.lumaDataStore.edit { prefs ->
+            autoSchedulePlanned?.let {
+                prefs[KEY_BW_AUTO_SCHEDULE] = it
+                editor.putBoolean("bw_auto_schedule", it)
+            }
+            defaultStartMinutes?.let {
+                val c = it.coerceIn(0, 23 * 60 + 45)
+                prefs[KEY_BW_DEFAULT_START] = c
+                editor.putInt("bw_default_start", c)
+            }
+            defaultDurationMinutes?.let {
+                val c = it.coerceIn(15, 360)
+                prefs[KEY_BW_DEFAULT_DURATION] = c
+                editor.putInt("bw_default_duration", c)
+            }
+            useEstimatedDuration?.let {
+                prefs[KEY_BW_USE_ESTIMATED] = it
+                editor.putBoolean("bw_use_estimated", it)
+            }
+            remindBeforeMinutes?.let {
+                val c = it.coerceIn(0, 1440)
+                prefs[KEY_BW_REMIND_BEFORE] = c
+                editor.putInt("bw_remind_before", c)
+            }
+            useNotification?.let {
+                prefs[KEY_BW_NOTIFICATION] = it
+                editor.putBoolean("bw_notification", it)
+            }
+            useFlashStart?.let {
+                prefs[KEY_BW_FLASH_START] = it
+                editor.putBoolean("bw_flash_start", it)
+            }
+            useFlashEnd?.let {
+                prefs[KEY_BW_FLASH_END] = it
+                editor.putBoolean("bw_flash_end", it)
+            }
+            vibrateEnabled?.let {
+                prefs[KEY_BW_VIBRATE] = it
+                editor.putBoolean("bw_vibrate", it)
+            }
+            soundEnabled?.let {
+                prefs[KEY_BW_SOUND] = it
+                editor.putBoolean("bw_sound", it)
+            }
+            alarmMode?.let {
+                prefs[KEY_BW_ALARM_MODE] = it
+                editor.putString("bw_alarm_mode", it)
+            }
+            alarmToneUri?.let {
+                prefs[KEY_BW_ALARM_TONE_URI] = it
+                editor.putString("bw_alarm_tone_uri", it)
+            }
+            snoozeMinutes?.let {
+                val c = it.coerceIn(1, 60)
+                prefs[KEY_BW_SNOOZE_MINS] = c
+                editor.putInt("bw_snooze_mins", c)
+            }
+        }
+        editor.apply()
+    }
+
+    fun getBytewiseSessionDefaultsSync(): BytewiseSessionDefaults = BytewiseSessionDefaults(
+        autoSchedulePlanned = widgetPrefs.getBoolean("bw_auto_schedule", true),
+        defaultStartMinutes = widgetPrefs.getInt("bw_default_start", 19 * 60).coerceIn(0, 23 * 60 + 45),
+        defaultDurationMinutes = widgetPrefs.getInt("bw_default_duration", 60).coerceIn(15, 360),
+        useEstimatedDuration = widgetPrefs.getBoolean("bw_use_estimated", true),
+        remindBeforeMinutes = widgetPrefs.getInt("bw_remind_before", 15).coerceIn(0, 1440),
+        useNotification = widgetPrefs.getBoolean("bw_notification", true),
+        useFlashStart = widgetPrefs.getBoolean("bw_flash_start", true),
+        useFlashEnd = widgetPrefs.getBoolean("bw_flash_end", true),
+        vibrateEnabled = widgetPrefs.getBoolean("bw_vibrate", true),
+        soundEnabled = widgetPrefs.getBoolean("bw_sound", true),
+        alarmMode = widgetPrefs.getString("bw_alarm_mode", "READ_ALOUD") ?: "READ_ALOUD",
+        alarmToneUri = widgetPrefs.getString("bw_alarm_tone_uri", "") ?: "",
+        snoozeMinutes = widgetPrefs.getInt("bw_snooze_mins", 10).coerceIn(1, 60)
+    )
+
     suspend fun setFreestyleState(next: FreestyleState) {
         val now = System.currentTimeMillis()
         widgetPrefs.edit().putString("freestyle_state", next.name).apply()
@@ -476,6 +612,19 @@ class LumaPreferences(private val context: Context) {
         private val KEY_WIDGET_AGENDA_SHOW_DONE = booleanPreferencesKey("widget_agenda_show_done")
         private val KEY_WIDGET_AGENDA_HORIZON = intPreferencesKey("widget_agenda_horizon")
         private val KEY_WIDGET_AGENDA_MAX_ITEMS = intPreferencesKey("widget_agenda_max_items")
+        private val KEY_BW_AUTO_SCHEDULE = booleanPreferencesKey("bw_auto_schedule")
+        private val KEY_BW_DEFAULT_START = intPreferencesKey("bw_default_start")
+        private val KEY_BW_DEFAULT_DURATION = intPreferencesKey("bw_default_duration")
+        private val KEY_BW_USE_ESTIMATED = booleanPreferencesKey("bw_use_estimated")
+        private val KEY_BW_REMIND_BEFORE = intPreferencesKey("bw_remind_before")
+        private val KEY_BW_NOTIFICATION = booleanPreferencesKey("bw_notification")
+        private val KEY_BW_FLASH_START = booleanPreferencesKey("bw_flash_start")
+        private val KEY_BW_FLASH_END = booleanPreferencesKey("bw_flash_end")
+        private val KEY_BW_VIBRATE = booleanPreferencesKey("bw_vibrate")
+        private val KEY_BW_SOUND = booleanPreferencesKey("bw_sound")
+        private val KEY_BW_ALARM_MODE = stringPreferencesKey("bw_alarm_mode")
+        private val KEY_BW_ALARM_TONE_URI = stringPreferencesKey("bw_alarm_tone_uri")
+        private val KEY_BW_SNOOZE_MINS = intPreferencesKey("bw_snooze_mins")
         private val KEY_CUSTOM_REV = intPreferencesKey("custom_revision")
     }
 }

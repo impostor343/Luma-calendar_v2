@@ -37,6 +37,7 @@ enum class EventCategory(
     SERIES("Series", "#B07AC8", MainCategory.SCHEDULE, reviewable = true, reminderGroup = ReminderCategoryGroup.MOVIES_AND_SERIES),
     BOOK("Books", "#6BB88F", MainCategory.SCHEDULE, reviewable = true, reminderGroup = ReminderCategoryGroup.BOOKS_AND_READING),
     READING("Study", "#62B3A6", MainCategory.SCHEDULE, reviewable = true, reminderGroup = ReminderCategoryGroup.BOOKS_AND_READING),
+    BYTEWISE("Bytewise", "#0F766E", MainCategory.SCHEDULE, reviewable = true, reminderGroup = ReminderCategoryGroup.BYTEWISE_SESSIONS),
     CUSTOM("Custom", "#7D95B2", MainCategory.SCHEDULE, reminderGroup = ReminderCategoryGroup.CUSTOM_EVENTS),
     // Task
     ASSIGNMENT("Assignments", "#E7996B", MainCategory.TASK, isCollegeRelated = true, reminderGroup = ReminderCategoryGroup.ASSIGNMENTS),
@@ -68,6 +69,7 @@ enum class ReminderCategoryGroup(val defaultLabel: String, val defaultOffsetMinu
     DEADLINES("Deadlines", 120),
     MOVIES_AND_SERIES("Movies & Series", 15),
     BOOKS_AND_READING("Books & Reading", 15),
+    BYTEWISE_SESSIONS("Bytewise Sessions", 15),
     ROUTINES("Routines", 10),
     CUSTOM_EVENTS("Custom Events", 30),
     REMINDER_COLLEGE("Reminder: College", 0),
@@ -144,6 +146,7 @@ enum class ReviewCategory(val defaultLabel: String) {
     BOOKS("Books"),
     LECTURES("Lectures"),
     STUDY_TOPICS("Study"),
+    BYTEWISE("Bytewise"),
     PROJECTS("Projects"),
     CUSTOM("Others");
 

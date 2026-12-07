@@ -113,6 +113,10 @@ fun SettingsScreen(
     onDeleteReminderRule: (String) -> Unit,
     onOpenBytewise: () -> Unit,
     onSyncBytewise: () -> Unit,
+    onUpdateBytewiseDefaults: (
+        Boolean?, Int?, Int?, Boolean?, Int?, Boolean?, Boolean?, Boolean?, Boolean?, Boolean?, String?, String?, Int?
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+    onApplyBytewiseDefaultsToUpcoming: () -> Unit = {},
     onExportBackup: suspend () -> String,
     onRestoreBackup: (String) -> Unit,
     onRunIntegrityCheck: () -> Unit,
@@ -385,6 +389,8 @@ fun SettingsScreen(
                 onUpdateModuleSettings = onUpdateModuleSettings,
                 onOpenBytewise = onOpenBytewise,
                 onSyncBytewise = onSyncBytewise,
+                onUpdateBytewiseDefaults = onUpdateBytewiseDefaults,
+                onApplyBytewiseDefaultsToUpcoming = onApplyBytewiseDefaultsToUpcoming,
                 onShowMessage = onShowMessage
             )
 

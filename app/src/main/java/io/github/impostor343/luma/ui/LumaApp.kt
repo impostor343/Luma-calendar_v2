@@ -43,8 +43,12 @@ import io.github.impostor343.luma.ui.components.LumaMotion
 import io.github.impostor343.luma.ui.components.LumaPrimaryButton
 import io.github.impostor343.luma.ui.components.lumaPressScale
 import io.github.impostor343.luma.ui.components.rememberReducedMotion
+import io.github.impostor343.luma.data.db.BytewisePlannedLectureEntity
+import io.github.impostor343.luma.sync.BytewiseSyncManager
 import io.github.impostor343.luma.ui.screens.alarm.AlarmScreen
 import io.github.impostor343.luma.ui.screens.bytewise.BytewiseScreen
+import io.github.impostor343.luma.ui.screens.bytewise.BytewiseSessionSheetData
+import io.github.impostor343.luma.ui.screens.bytewise.BytewiseSessionSheetDialog
 import io.github.impostor343.luma.ui.screens.calendar.CalendarScreen
 import io.github.impostor343.luma.ui.screens.calendar.EventDetailDialog
 import io.github.impostor343.luma.ui.screens.calendar.EventEditorDialog
@@ -139,6 +143,24 @@ fun LumaApp(
     var editingDiaryEntry by remember { mutableStateOf<DiaryEntryEntity?>(null) }
     var diaryEditorDateIso by remember { mutableStateOf(state.todayIso) }
     var showDiaryEditor by remember { mutableStateOf(false) }
+    var activeBytewiseSession by remember { mutableStateOf<BytewiseSessionSheetData?>(null) }
+
+    fun openBytewiseReview(existing: ReviewEntity?, prefillTitle: String, sourceEventId: String?) {
+        editingReview = existing
+        reviewPrefillTitle = prefillTitle
+        reviewPrefillCategory = ReviewCategory.BYTEWISE
+        reviewSourceEventId = sourceEventId
+        reviewSourceFreestyleId = null
+        reviewPrefillEpisode = ""
+        showReviewEditor = true
+    }
+
+    fun openBytewisePlan(plan: BytewisePlannedLectureEntity) {
+        activeBytewiseSession = BytewiseSessionSheetData.fromPlan(
+            plan = plan,
+            completed = state.bytewise.isPlanCompleted(plan)
+        )
+    }
 
     // Locked diary entries open the Diary tab first, where the PIN is asked. Unlocked ones open the editor.
     fun openDiaryEntry(entry: DiaryEntryEntity) {
@@ -162,6 +184,25 @@ fun LumaApp(
             navigateToTab(LumaTab.DIARY)
             if (matched != null) {
                 openDiaryEntry(matched)
+            }
+        } else if (evt.category == EventCategory.BYTEWISE.name || evt.id.startsWith("bw_plan_")) {
+            val link = state.bytewise.linkForEvent(evt.id)
+            val planId = link?.planItemId ?: evt.id.removePrefix("bw_plan_")
+            val matchedPlan = state.bytewise.plannedLectures.firstOrNull { it.planItemId == planId }
+            activeBytewiseSession = if (matchedPlan != null) {
+                BytewiseSessionSheetData.fromPlan(
+                    plan = matchedPlan,
+                    completed = evt.isCompleted || state.bytewise.isPlanCompleted(matchedPlan)
+                )
+            } else {
+                BytewiseSessionSheetData(
+                    planItemId = planId,
+                    day = link?.day ?: 0,
+                    sessionId = link?.sessionId.orEmpty(),
+                    title = evt.title,
+                    scheduledDate = evt.dateIso,
+                    completed = evt.isCompleted
+                )
             }
         } else {
             viewingEvent = evt
@@ -203,6 +244,7 @@ fun LumaApp(
     BackHandler(enabled = true) {
         when {
             openLectureTarget != null -> openLectureTarget = null
+            activeBytewiseSession != null -> activeBytewiseSession = null
             viewingEvent != null -> viewingEvent = null
             showEventEditor -> showEventEditor = false
             showDiaryEditor -> showDiaryEditor = false
@@ -380,6 +422,9 @@ fun LumaApp(
                                         },
                                         onRateEpisode = rateEpisode,
                                         onAddEventForRange = ::openEventForRange,
+                                        onOpenBytewisePlan = ::openBytewisePlan,
+                                        onOpenBytewiseSession = { activeBytewiseSession = it },
+                                        onOpenBytewiseReview = ::openBytewiseReview,
                                         showFreestyleCheckInOnHome = showFreestyleCheckInOnHome,
                                         onFreestyleCheckInConsumed = { showFreestyleCheckInOnHome = false }
                                     )
@@ -441,6 +486,9 @@ fun LumaApp(
                                     },
                                     onRateEpisode = rateEpisode,
                                     onAddEventForRange = ::openEventForRange,
+                                    onOpenBytewisePlan = ::openBytewisePlan,
+                                    onOpenBytewiseSession = { activeBytewiseSession = it },
+                                    onOpenBytewiseReview = ::openBytewiseReview,
                                     showFreestyleCheckInOnHome = showFreestyleCheckInOnHome,
                                     onFreestyleCheckInConsumed = { showFreestyleCheckInOnHome = false }
                                 )
@@ -542,34 +590,117 @@ fun LumaApp(
                 )
             }
 
-            // Post-Task / Post-Exam / Post-Freestyle Review Offer Dialog
+            // Interactive Bytewise Session Planner, Alerts, Completion & Review Sheet
+            activeBytewiseSession?.let { target ->
+                val freshPlan = state.bytewise.plannedLectures.firstOrNull { it.planItemId == target.planItemId }
+                val freshEventId = BytewiseSyncManager.eventIdForPlan(target.planItemId)
+                val freshEvent = state.events.firstOrNull { it.id == freshEventId }
+                val freshLink = state.bytewise.linkForPlan(target.planItemId)
+                    ?: state.bytewise.linkForEvent(freshEventId)
+                val freshDone = when {
+                    freshPlan != null -> state.bytewise.isPlanCompleted(freshPlan) || (freshEvent?.isCompleted == true)
+                    target.day > 0 -> (target.day in state.bytewise.activeCompletedDays) || (freshEvent?.isCompleted == true)
+                    else -> freshEvent?.isCompleted ?: target.completed
+                }
+                val freshReview = state.reviews.firstOrNull {
+                    it.id == freshLink?.linkedReviewId || it.sourceEventId == freshEventId
+                }
+                BytewiseSessionSheetDialog(
+                    session = target.copy(completed = freshDone),
+                    existingLink = freshLink,
+                    existingReview = freshReview,
+                    settings = state.settings,
+                    todayIso = state.todayIso,
+                    onDismiss = { activeBytewiseSession = null },
+                    onSavePlan = { planItemId, day, sessionId, title, moduleName, topicName, phase, dayFocus,
+                                   dateIso, startMin, endMin, remindBefore, useNotif, useFlashStart, useFlashEnd,
+                                   soundEnabled, vibrateEnabled, alarmMode, alarmSoundUri, snoozeMin, isCompleted ->
+                        viewModel.saveBytewiseSessionPlan(
+                            planItemId = planItemId,
+                            day = day,
+                            sessionId = sessionId,
+                            title = title,
+                            moduleName = moduleName,
+                            topicName = topicName,
+                            phase = phase,
+                            dayFocus = dayFocus,
+                            dateIso = dateIso,
+                            startTimeMinutes = startMin,
+                            endTimeMinutes = endMin,
+                            remindBeforeMinutes = remindBefore,
+                            useNotification = useNotif,
+                            useFlashStart = useFlashStart,
+                            useFlashEnd = useFlashEnd,
+                            soundEnabled = soundEnabled,
+                            vibrateEnabled = vibrateEnabled,
+                            alarmMode = alarmMode,
+                            alarmSoundUri = alarmSoundUri,
+                            snoozeMinutes = snoozeMin,
+                            isCompleted = isCompleted
+                        )
+                    },
+                    onToggleCompleted = { nextDone ->
+                        viewModel.toggleBytewiseSessionCompleted(
+                            planItemId = target.planItemId,
+                            day = target.day,
+                            sessionId = target.sessionId,
+                            title = target.title,
+                            moduleId = target.moduleId,
+                            moduleName = target.moduleName,
+                            topicId = target.topicId,
+                            topicName = target.topicName,
+                            phase = target.phase,
+                            completed = nextDone
+                        )
+                    },
+                    onOpenReview = { existing, prefillTitle, srcEventId ->
+                        openBytewiseReview(existing, prefillTitle, srcEventId)
+                    },
+                    onOpenBytewiseApp = viewModel::openBytewiseApp
+                )
+            }
+
+            // Post-Task / Post-Exam / Post-Bytewise / Post-Freestyle Review Offer Dialog
             state.pendingReviewPromptEvent?.let { evt ->
                 val isExam = evt.category == EventCategory.COLLEGE_EXAM.name
+                val isBytewise = evt.category == EventCategory.BYTEWISE.name || evt.id.startsWith("bw_plan_")
+                val existingLinkedReview = state.reviews.firstOrNull { it.sourceEventId == evt.id }
                 AlertDialog(
                     onDismissRequest = { viewModel.dismissReviewPrompts() },
                     shape = RoundedCornerShape(28.dp),
                     containerColor = MaterialTheme.colorScheme.surface,
                     title = {
                         Text(
-                            if (isExam) "How was your exam?" else "Write a Review?",
+                            when {
+                                isExam -> "How was your exam?"
+                                isBytewise -> "Review Bytewise Session?"
+                                else -> "Write a Review?"
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                     },
                     text = {
                         Text(
-                            if (isExam) "You completed \"${evt.title}\". Write an exam review to record difficulty, expected score, and takeaways?"
-                            else "You completed \"${evt.title}\". Would you like to save a review for it?",
+                            when {
+                                isExam -> "You completed \"${evt.title}\". Write an exam review to record difficulty, expected score, and takeaways?"
+                                isBytewise -> "You completed \"${evt.title}\". Add understanding, difficulty, takeaways & notes? They sync with Bytewise automatically."
+                                else -> "You completed \"${evt.title}\". Would you like to save a review for it?"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                     confirmButton = {
                         LumaPrimaryButton(
-                            text = if (isExam) "Review Exam" else "Write Review",
+                            text = when {
+                                isExam -> "Review Exam"
+                                isBytewise -> "Write Review & Notes"
+                                else -> "Write Review"
+                            },
                             onClick = {
                                 viewModel.dismissReviewPrompts()
-                                editingReview = null
+                                editingReview = existingLinkedReview
                                 reviewPrefillTitle = evt.title
                                 reviewPrefillCategory = mapEventCategoryToReview(EventCategory.fromNameOrDefault(evt.category))
                                 reviewSourceEventId = evt.id
@@ -776,6 +907,9 @@ private fun AnimatedLumaTabHost(
     onEditReview: (ReviewEntity) -> Unit,
     onRateEpisode: (String, String, String) -> Unit,
     onAddEventForRange: (String, Int, Int) -> Unit,
+    onOpenBytewisePlan: (BytewisePlannedLectureEntity) -> Unit,
+    onOpenBytewiseSession: (BytewiseSessionSheetData) -> Unit,
+    onOpenBytewiseReview: (ReviewEntity?, String, String?) -> Unit,
     showFreestyleCheckInOnHome: Boolean,
     onFreestyleCheckInConsumed: () -> Unit
 ) {
@@ -809,6 +943,9 @@ private fun AnimatedLumaTabHost(
             onEditReview = onEditReview,
             onRateEpisode = onRateEpisode,
             onAddEventForRange = onAddEventForRange,
+            onOpenBytewisePlan = onOpenBytewisePlan,
+            onOpenBytewiseSession = onOpenBytewiseSession,
+            onOpenBytewiseReview = onOpenBytewiseReview,
             showFreestyleCheckInOnHome = showFreestyleCheckInOnHome,
             onFreestyleCheckInConsumed = onFreestyleCheckInConsumed
         )
@@ -834,6 +971,9 @@ private fun LumaTabContent(
     onEditReview: (ReviewEntity) -> Unit,
     onRateEpisode: (String, String, String) -> Unit,
     onAddEventForRange: (String, Int, Int) -> Unit,
+    onOpenBytewisePlan: (BytewisePlannedLectureEntity) -> Unit,
+    onOpenBytewiseSession: (BytewiseSessionSheetData) -> Unit,
+    onOpenBytewiseReview: (ReviewEntity?, String, String?) -> Unit,
     showFreestyleCheckInOnHome: Boolean,
     onFreestyleCheckInConsumed: () -> Unit
 ) {
@@ -855,6 +995,7 @@ private fun LumaTabContent(
             onOpenSettings = { onNavigateTab(LumaTab.SETTINGS) },
             onOpenBytewise = { onNavigateTab(LumaTab.BYTEWISE) },
             onOpenBytewiseApp = viewModel::openBytewiseApp,
+            onOpenBytewisePlan = onOpenBytewisePlan,
             onSetFreestyleState = viewModel::setFreestyleState,
             onLogFreestyle = viewModel::logFreestyleSplits,
             freestyleClock = viewModel.freestyleClock.collectAsState().value,
@@ -872,9 +1013,13 @@ private fun LumaTabContent(
             onAddEventForDate = onOpenAddEvent,
             onAddEventForRange = onAddEventForRange,
             onOpenEvent = onOpenEventDetail,
+            onRescheduleEvent = viewModel::rescheduleEventTime,
+            onQuickCreateEvent = viewModel::quickCreateEvent,
+            onOpenLecture = onOpenLecture,
             onOpenDiaryEntry = onOpenDiaryEntry,
             onAddDiaryEntry = onAddDiaryEntry,
-            onOpenBytewiseApp = viewModel::openBytewiseApp
+            onOpenBytewiseApp = viewModel::openBytewiseApp,
+            onOpenBytewisePlan = onOpenBytewisePlan
         )
 
         LumaTab.COLLEGE -> CollegeScreen(
@@ -901,12 +1046,33 @@ private fun LumaTabContent(
             onDeleteEntry = viewModel::deleteDiaryEntry
         )
 
-        LumaTab.ALARM -> AlarmScreen()
+        LumaTab.ALARM -> AlarmScreen(
+            use24HourTime = state.settings.use24HourTime,
+            weekStartsMonday = state.settings.weekStartsMonday
+        )
 
         LumaTab.BYTEWISE -> BytewiseScreen(
             state = state,
             onOpenBytewiseApp = viewModel::openBytewiseApp,
-            onSyncNow = viewModel::syncBytewiseNow
+            onSyncNow = viewModel::syncBytewiseNow,
+            onOpenSession = onOpenBytewiseSession,
+            onToggleSessionCompleted = { planItemId, day, sessionId, title, moduleId, moduleName, topicId, topicName, phase, completed ->
+                viewModel.toggleBytewiseSessionCompleted(
+                    planItemId = planItemId,
+                    day = day,
+                    sessionId = sessionId,
+                    title = title,
+                    moduleId = moduleId,
+                    moduleName = moduleName,
+                    topicId = topicId,
+                    topicName = topicName,
+                    phase = phase,
+                    completed = completed
+                )
+            },
+            onOpenSessionReview = { existing, title, srcEventId ->
+                onOpenBytewiseReview(existing, title, srcEventId)
+            }
         )
 
         LumaTab.REVIEWS -> ReviewsScreen(
@@ -944,6 +1110,24 @@ private fun LumaTabContent(
             onDeleteReminderRule = viewModel::deleteReminderRule,
             onOpenBytewise = viewModel::openBytewiseApp,
             onSyncBytewise = viewModel::syncBytewiseNow,
+            onUpdateBytewiseDefaults = { autoSched, startMin, durMin, useEst, remindBefore, useNotif, flashStart, flashEnd, sound, vib, mode, toneUri, snooze ->
+                viewModel.updateBytewiseSessionDefaults(
+                    autoSchedulePlanned = autoSched,
+                    defaultStartMinutes = startMin,
+                    defaultDurationMinutes = durMin,
+                    useEstimatedDuration = useEst,
+                    remindBeforeMinutes = remindBefore,
+                    useNotification = useNotif,
+                    useFlashStart = flashStart,
+                    useFlashEnd = flashEnd,
+                    soundEnabled = sound,
+                    vibrateEnabled = vib,
+                    alarmMode = mode,
+                    alarmToneUri = toneUri,
+                    snoozeMinutes = snooze
+                )
+            },
+            onApplyBytewiseDefaultsToUpcoming = viewModel::applyBytewiseDefaultsToUpcoming,
             onExportBackup = viewModel::exportBackupJson,
             onRestoreBackup = viewModel::restoreBackupJson,
             onRunIntegrityCheck = viewModel::runIntegrityCheck,
@@ -961,6 +1145,7 @@ private fun mapEventCategoryToReview(category: EventCategory): ReviewCategory = 
     EventCategory.BOOK, EventCategory.READING -> ReviewCategory.BOOKS
     EventCategory.COLLEGE_LECTURE -> ReviewCategory.LECTURES
     EventCategory.PROJECT -> ReviewCategory.PROJECTS
+    EventCategory.BYTEWISE -> ReviewCategory.BYTEWISE
     else -> ReviewCategory.CUSTOM
 }
 

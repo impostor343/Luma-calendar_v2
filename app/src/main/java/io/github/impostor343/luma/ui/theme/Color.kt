@@ -196,6 +196,7 @@ fun categoryColor(categoryName: String, customColors: Map<String, String>): Colo
         EventCategory.REMINDER_COLLEGE -> LumaSkyBlue
         EventCategory.REMINDER_PERSONAL -> LumaViolet
         EventCategory.DIARY -> LumaPrecisionCoral
+        EventCategory.BYTEWISE -> LumaEmerald
     }
 }
 

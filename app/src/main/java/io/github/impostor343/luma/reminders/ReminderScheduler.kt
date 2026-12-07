@@ -52,6 +52,10 @@ object ReminderScheduler {
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_CATEGORY = "extra_category"
     const val EXTRA_USE_FLASH = "extra_use_flash"
+    const val EXTRA_USE_NOTIFICATION = "extra_use_notification"
+    const val EXTRA_SOUND_ENABLED = "extra_sound_enabled"
+    const val EXTRA_VIBRATE_ENABLED = "extra_vibrate_enabled"
+    const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
     const val EXTRA_TIME_TEXT = "extra_time_text"
     const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
     const val EXTRA_ALARM_MODE = "extra_alarm_mode"
@@ -82,7 +86,9 @@ object ReminderScheduler {
     fun scheduleForEvent(
         context: Context,
         event: CalendarEventEntity,
-        rules: List<ReminderRuleEntity>
+        rules: List<ReminderRuleEntity>,
+        useFlashEnd: Boolean = true,
+        snoozeMinutes: Int = 10
     ) {
         if (event.isCompleted) {
             cancelForEvent(context, event.id, rules)
@@ -103,6 +109,8 @@ object ReminderScheduler {
 
         val nowMs = System.currentTimeMillis()
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val timeText = timeRangeText(event.startTimeMinutes, event.endTimeMinutes)
+        val safeSnooze = snoozeMinutes.coerceIn(1, 60)
 
         // Add an at-start notification unless the user already has one.
         val hasStartRule = rules.any { it.enabled && it.offsetMinutes == 0 }
@@ -121,10 +129,14 @@ object ReminderScheduler {
                 putExtra(EXTRA_TITLE, event.title)
                 putExtra(EXTRA_CATEGORY, event.category)
                 putExtra(EXTRA_USE_FLASH, rule.useFlashInterruption)
+                putExtra(EXTRA_USE_NOTIFICATION, rule.useNotification)
+                putExtra(EXTRA_SOUND_ENABLED, rule.soundEnabled)
+                putExtra(EXTRA_VIBRATE_ENABLED, rule.vibrateEnabled)
+                putExtra(EXTRA_SNOOZE_MINUTES, safeSnooze)
                 putExtra(EXTRA_NOTIFICATION_ID, reqCode)
                 putExtra(EXTRA_ALARM_MODE, rule.alarmMode ?: AlarmPlayer.MODE_NONE)
                 putExtra(EXTRA_ALARM_URI, rule.alarmSoundUri.orEmpty())
-                putExtra(EXTRA_TIME_TEXT, timeRangeText(event.startTimeMinutes, event.endTimeMinutes))
+                putExtra(EXTRA_TIME_TEXT, timeText)
             }
             val pi = PendingIntent.getBroadcast(
                 context,
@@ -133,6 +145,44 @@ object ReminderScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             scheduleAlarmCompat(alarmManager, triggerAt, pi)
+        }
+
+        // Schedule end-of-session / end-of-task Flash interruption check (Completed / Not Completed / Snooze).
+        val endMins = event.endTimeMinutes
+        val cat = io.github.impostor343.luma.data.model.EventCategory.fromNameOrDefault(event.category)
+        val supportsEndCheck = cat.main == io.github.impostor343.luma.data.model.MainCategory.SCHEDULE ||
+            cat.main == io.github.impostor343.luma.data.model.MainCategory.TASK
+        if (useFlashEnd && supportsEndCheck && endMins != null && endMins > startMins) {
+            val endTime = LocalTime.of((endMins / 60).coerceIn(0, 23), (endMins % 60).coerceIn(0, 59))
+            val endEpochMs = LocalDateTime.of(eventDate, endTime)
+                .atZone(LumaTime.zone())
+                .toInstant()
+                .toEpochMilli()
+            if (endEpochMs > nowMs - 60_000L) {
+                val primaryRule = rules.firstOrNull { it.enabled && it.offsetMinutes == 0 } ?: rules.firstOrNull { it.enabled }
+                val endCode = requestCodeFor(event.id, "task_end")
+                val endIntent = Intent(context, ReminderReceiver::class.java).apply {
+                    action = ACTION_TASK_END
+                    putExtra(EXTRA_EVENT_ID, event.id)
+                    putExtra(EXTRA_TITLE, event.title)
+                    putExtra(EXTRA_CATEGORY, event.category)
+                    putExtra(EXTRA_TIME_TEXT, timeText)
+                    putExtra(EXTRA_NOTIFICATION_ID, endCode)
+                    putExtra(EXTRA_SNOOZE_MINUTES, safeSnooze)
+                    putExtra(EXTRA_USE_NOTIFICATION, primaryRule?.useNotification ?: true)
+                    putExtra(EXTRA_SOUND_ENABLED, primaryRule?.soundEnabled ?: true)
+                    putExtra(EXTRA_VIBRATE_ENABLED, primaryRule?.vibrateEnabled ?: true)
+                    putExtra(EXTRA_ALARM_MODE, primaryRule?.alarmMode ?: AlarmPlayer.MODE_NONE)
+                    putExtra(EXTRA_ALARM_URI, primaryRule?.alarmSoundUri.orEmpty())
+                }
+                val endPi = PendingIntent.getBroadcast(
+                    context,
+                    endCode,
+                    endIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                scheduleAlarmCompat(alarmManager, endEpochMs, endPi)
+            }
         }
     }
 
@@ -147,7 +197,7 @@ object ReminderScheduler {
         alarmUri: String = ""
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerAt = System.currentTimeMillis() + snoozeMinutes * 60_000L
+        val triggerAt = System.currentTimeMillis() + snoozeMinutes.coerceIn(1, 60) * 60_000L
         val reqCode = requestCodeFor(eventId, "snooze")
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ACTION_FIRE_REMINDER
@@ -156,6 +206,7 @@ object ReminderScheduler {
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_CATEGORY, category)
             putExtra(EXTRA_USE_FLASH, useFlash)
+            putExtra(EXTRA_SNOOZE_MINUTES, snoozeMinutes.coerceIn(1, 60))
             putExtra(EXTRA_NOTIFICATION_ID, reqCode)
             putExtra(EXTRA_ALARM_MODE, alarmMode)
             putExtra(EXTRA_ALARM_URI, alarmUri)
@@ -169,19 +220,33 @@ object ReminderScheduler {
         scheduleAlarmCompat(alarmManager, triggerAt, pi)
     }
 
-    fun scheduleTaskEndSnooze(context: Context, eventId: String, title: String, category: String, minutes: Int = 10) {
+    fun scheduleTaskEndSnooze(
+        context: Context,
+        eventId: String,
+        title: String,
+        category: String,
+        minutes: Int = 10,
+        timeText: String = "",
+        alarmMode: String = AlarmPlayer.MODE_NONE,
+        alarmUri: String = ""
+    ) {
+        val safeMinutes = minutes.coerceIn(1, 60)
         val code = requestCodeFor(eventId, "task_end_snooze")
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ACTION_TASK_END
             putExtra(EXTRA_EVENT_ID, eventId)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_CATEGORY, category)
+            putExtra(EXTRA_TIME_TEXT, timeText)
+            putExtra(EXTRA_SNOOZE_MINUTES, safeMinutes)
+            putExtra(EXTRA_ALARM_MODE, alarmMode)
+            putExtra(EXTRA_ALARM_URI, alarmUri)
             putExtra(EXTRA_NOTIFICATION_ID, code)
         }
         val pi = PendingIntent.getBroadcast(context, code, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        scheduleAlarmCompat(manager, System.currentTimeMillis() + minutes * 60_000L, pi)
+        scheduleAlarmCompat(manager, System.currentTimeMillis() + safeMinutes * 60_000L, pi)
     }
 
     fun scheduleFreestyleCheckIn(context: Context, atMillis: Long = System.currentTimeMillis() + 60 * 60_000L) {

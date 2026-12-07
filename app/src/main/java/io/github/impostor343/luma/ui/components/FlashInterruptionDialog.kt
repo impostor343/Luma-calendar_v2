@@ -32,6 +32,7 @@ fun FlashInterruptionDialog(
     onPauseInterruptions: () -> Unit
 ) {
     val category = EventCategory.fromNameOrDefault(event.category)
+    val isBytewise = category == EventCategory.BYTEWISE || event.id.startsWith("bw_plan_")
     val color = categoryColor(event.category, customColors)
     val ext = LocalLumaColors.current
 
@@ -49,7 +50,7 @@ fun FlashInterruptionDialog(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Flash Reminder",
+                        text = if (isBytewise) "Bytewise Session Check" else "Flash Reminder",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -82,7 +83,12 @@ fun FlashInterruptionDialog(
             }
 
             Spacer(Modifier.height(18.dp))
-            Text("Did you complete this task?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = if (isBytewise) "Did you finish this Bytewise session? Missing it deducts 5 pts."
+                else "Did you complete this task?",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -91,24 +97,27 @@ fun FlashInterruptionDialog(
                 Button(
                     onClick = onMarkCompleted,
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_mark_completed"),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("Yes") }
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                ) { Text("Completed", maxLines = 1) }
                 OutlinedButton(
                     onClick = onMarkNotCompleted,
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_mark_not_completed"),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ext.cardBorder)
-                ) { Text("No") }
+                    border = BorderStroke(1.dp, ext.cardBorder),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                ) { Text(if (isBytewise) "Not Done" else "No", maxLines = 1) }
                 OutlinedButton(
                     onClick = onSnooze,
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_snooze"),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ext.cardBorder)
-                ) { Text("Snooze") }
+                    border = BorderStroke(1.dp, ext.cardBorder),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                ) { Text("Snooze", maxLines = 1) }
             }
             Spacer(Modifier.height(6.dp))
             TextButton(onClick = onOpenTask, modifier = Modifier.align(Alignment.End)) {
-                Text("Open task details")
+                Text(if (isBytewise) "Plan & review session" else "Open task details")
             }
 
             Spacer(Modifier.height(4.dp))

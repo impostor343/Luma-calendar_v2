@@ -6,7 +6,7 @@ import android.content.Context
 import io.github.impostor343.luma.R
 
 /**
- * Centralized widget coordinator guaranteeing that all 3 widgets always mirror Luma's Room DB.
+ * Centralized widget coordinator guaranteeing that all 4 widgets always mirror Luma's data & preferences.
  */
 object LumaWidgetUpdater {
 
@@ -29,6 +29,11 @@ object LumaWidgetUpdater {
             AgendaWidgetProvider.updateWidgets(appCtx, mgr, agendaIds)
             @Suppress("DEPRECATION")
             mgr.notifyAppWidgetViewDataChanged(agendaIds, R.id.agenda_list_view)
+        }
+
+        val quoteIds = mgr.getAppWidgetIds(ComponentName(appCtx, QuoteWidgetProvider::class.java))
+        if (quoteIds.isNotEmpty()) {
+            QuoteWidgetProvider.updateWidgets(appCtx, mgr, quoteIds)
         }
     }
 }

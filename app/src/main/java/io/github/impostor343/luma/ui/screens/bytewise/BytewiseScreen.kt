@@ -27,7 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.impostor343.luma.data.db.BytewisePlannedLectureEntity
+import io.github.impostor343.luma.data.db.ReviewEntity
 import io.github.impostor343.luma.data.model.EventCategory
+import io.github.impostor343.luma.sync.BytewiseSyncManager
 import io.github.impostor343.luma.ui.LumaUiState
 import io.github.impostor343.luma.ui.components.*
 import io.github.impostor343.luma.ui.theme.LocalLumaColors
@@ -36,15 +38,29 @@ import io.github.impostor343.luma.ui.theme.categoryColor
 import java.util.Locale
 
 /**
- * Strictly READ-ONLY Bytewise learning companion overview inside Luma.
- * Never modifies Bytewise's original learning records; launches the real Bytewise app
- * (io.github.impostor343.cseroadmap) for active study and displays live offline sync status.
+ * Interactive Bytewise learning workspace inside Luma.
+ * Sessions act as first-class scheduled Luma items with time planning, reminders,
+ * flash interruptions, points (+30/hr, -5 missed), reviews/notes, and two-way offline sync.
  */
 @Composable
 fun BytewiseScreen(
     state: LumaUiState,
     onOpenBytewiseApp: () -> Unit,
-    onSyncNow: () -> Unit
+    onSyncNow: () -> Unit,
+    onOpenSession: (BytewiseSessionSheetData) -> Unit = {},
+    onToggleSessionCompleted: (
+        planItemId: String,
+        day: Int,
+        sessionId: String,
+        title: String,
+        moduleId: String,
+        moduleName: String,
+        topicId: String,
+        topicName: String,
+        phase: String,
+        completed: Boolean
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
+    onOpenSessionReview: (existing: ReviewEntity?, prefillTitle: String, sourceEventId: String) -> Unit = { _, _, _ -> }
 ) {
     val bw = state.bytewise
     val ext = LocalLumaColors.current
@@ -52,9 +68,11 @@ fun BytewiseScreen(
     var showAllModules by remember { mutableStateOf(false) }
     var expandedModuleId by remember { mutableStateOf<String?>(null) }
     var showPastPlannedDates by remember { mutableStateOf(false) }
-    var selectedPlannedLecture by remember { mutableStateOf<BytewisePlannedLectureEntity?>(null) }
 
-    val studyColor = categoryColor(EventCategory.READING.name, state.settings.customCategoryColors)
+    val studyColor = categoryColor(EventCategory.BYTEWISE.name, state.settings.customCategoryColors)
+    val reviewsBySourceEventId = remember(state.reviews) {
+        state.reviews.mapNotNull { r -> r.sourceEventId?.let { it to r } }.toMap()
+    }
     val plannedByDate = remember(bw.plannedLectures) {
         bw.plannedLectures.groupBy { it.scheduledDate }.toSortedMap()
     }
@@ -92,7 +110,7 @@ fun BytewiseScreen(
             LumaScreenHeader(
                 eyebrow = "Learning",
                 title = "Bytewise",
-                subtitle = "Read-only offline sync • ${bw.totalSessions} sessions"
+                subtitle = "Two-way sync • ${bw.totalSessions} sessions • +30/hr • -5 missed"
             ) {
                 LumaIconPillButton(
                     icon = Icons.Rounded.Sync,
@@ -104,11 +122,37 @@ fun BytewiseScreen(
             }
         }
 
-        // Architectural Current Session Card
+        // Architectural Current Session Card (interactive: Plan, Complete, Review, or Open App)
         item(key = "bytewise_current_session") {
+            val ns = bw.nextSession
+            val matchingPlan = ns?.let { s -> bw.plannedLectures.firstOrNull { it.day == s.day } }
+            val currentPlanId = matchingPlan?.planItemId ?: ns?.let { "manual:day_${it.day}" }.orEmpty()
+            val currentSessionId = matchingPlan?.sessionId ?: ns?.let { "D${it.day.toString().padStart(4, '0')}" }.orEmpty()
+            val currentEventId = if (currentPlanId.isNotBlank()) BytewiseSyncManager.eventIdForPlan(currentPlanId) else ""
+
             LumaCard(
                 contentPadding = PaddingValues(16.dp),
-                onClick = onOpenBytewiseApp
+                onClick = {
+                    if (ns != null) {
+                        onOpenSession(
+                            matchingPlan?.let { BytewiseSessionSheetData.fromPlan(it, bw.isPlanCompleted(it)) }
+                                ?: BytewiseSessionSheetData(
+                                    planItemId = currentPlanId,
+                                    day = ns.day,
+                                    sessionId = currentSessionId,
+                                    title = ns.title,
+                                    moduleId = bw.currentModule?.id.orEmpty(),
+                                    moduleName = bw.currentModule?.name.orEmpty(),
+                                    topicId = bw.currentTopic?.id.orEmpty(),
+                                    topicName = bw.currentTopic?.name.orEmpty(),
+                                    scheduledDate = state.todayIso,
+                                    completed = ns.day in bw.activeCompletedDays
+                                )
+                        )
+                    } else {
+                        onOpenBytewiseApp()
+                    }
+                }
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -145,7 +189,7 @@ fun BytewiseScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = bw.nextSession?.let { "Session ${it.day}: ${it.title}" } ?: "Curriculum Complete",
+                            text = ns?.let { "Session ${it.day}: ${it.title}" } ?: "Curriculum Complete",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -168,9 +212,81 @@ fun BytewiseScreen(
                     }
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Open in Bytewise",
+                        contentDescription = "Plan & edit session",
                         tint = MaterialTheme.colorScheme.primary
                     )
+                }
+
+                if (ns != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                onOpenSession(
+                                    matchingPlan?.let { BytewiseSessionSheetData.fromPlan(it, bw.isPlanCompleted(it)) }
+                                        ?: BytewiseSessionSheetData(
+                                            planItemId = currentPlanId,
+                                            day = ns.day,
+                                            sessionId = currentSessionId,
+                                            title = ns.title,
+                                            moduleId = bw.currentModule?.id.orEmpty(),
+                                            moduleName = bw.currentModule?.name.orEmpty(),
+                                            topicId = bw.currentTopic?.id.orEmpty(),
+                                            topicName = bw.currentTopic?.name.orEmpty(),
+                                            scheduledDate = state.todayIso,
+                                            completed = ns.day in bw.activeCompletedDays
+                                        )
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Plan Time", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        Button(
+                            onClick = {
+                                onToggleSessionCompleted(
+                                    currentPlanId,
+                                    ns.day,
+                                    currentSessionId,
+                                    ns.title,
+                                    bw.currentModule?.id.orEmpty(),
+                                    bw.currentModule?.name.orEmpty(),
+                                    bw.currentTopic?.id.orEmpty(),
+                                    bw.currentTopic?.name.orEmpty(),
+                                    matchingPlan?.phase.orEmpty(),
+                                    true
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Complete", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onOpenSessionReview(
+                                    reviewsBySourceEventId[currentEventId],
+                                    "Day ${ns.day}: ${ns.title}",
+                                    currentEventId
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.RateReview, contentDescription = "Write review", modifier = Modifier.size(15.dp))
+                        }
+                    }
                 }
             }
         }
@@ -313,7 +429,9 @@ fun BytewiseScreen(
                 Text(
                     text = "Trust: ${if (bw.bytewiseTrusted) "Signature Verified" else "Awaiting shared keystore"} • " +
                         "Planned: ${bw.plannedLectures.size} • " +
-                        "Last Sync: ${bw.lastSyncAt.ifBlank { "Never" }} • Pending: ${bw.pendingOutboxCount}",
+                        "Last Sync: ${bw.lastSyncAt.ifBlank { "Never" }} • " +
+                        "Inbound: ${bw.pendingOutboxCount}" +
+                        if (bw.pendingLumaOutboundCount > 0) " • To Bytewise: ${bw.pendingLumaOutboundCount}" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -399,12 +517,23 @@ fun BytewiseScreen(
                                 }
                                 dayItems.forEach { plan ->
                                     val done = bw.isPlanCompleted(plan)
+                                    val link = bw.linkForPlan(plan.planItemId)
                                     val rowTint = if (done) ext.success else studyColor
+                                    val timeSummary = if (link != null) {
+                                        val alertBits = buildList {
+                                            add(formatTimeRange(link.startTimeMinutes, link.endTimeMinutes))
+                                            if (link.remindBeforeMinutes > 0) add("${link.remindBeforeMinutes}m alert")
+                                            if (link.useFlashEnd) add("Flash")
+                                        }.joinToString(" • ")
+                                        alertBits
+                                    } else {
+                                        plan.estimatedTime.ifBlank { "Tap to set time & alerts" }
+                                    }
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable { selectedPlannedLecture = plan },
+                                            .clickable { onOpenSession(BytewiseSessionSheetData.fromPlan(plan, done)) },
                                         shape = RoundedCornerShape(12.dp),
                                         color = ext.cardSoftBg,
                                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
@@ -414,15 +543,26 @@ fun BytewiseScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 11.dp, vertical = 9.dp),
+                                                .padding(start = 4.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = if (done) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.MenuBook,
-                                                contentDescription = if (done) "Completed" else "Planned",
-                                                tint = rowTint,
-                                                modifier = Modifier.size(18.dp)
+                                            Checkbox(
+                                                checked = done,
+                                                onCheckedChange = { checked ->
+                                                    onToggleSessionCompleted(
+                                                        plan.planItemId,
+                                                        plan.day,
+                                                        plan.sessionId,
+                                                        plan.title,
+                                                        plan.moduleId,
+                                                        plan.moduleName,
+                                                        plan.topicId,
+                                                        plan.topicName,
+                                                        plan.phase,
+                                                        checked
+                                                    )
+                                                }
                                             )
                                             Column(
                                                 modifier = Modifier.weight(1f),
@@ -436,10 +576,16 @@ fun BytewiseScreen(
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
+                                                Text(
+                                                    text = timeSummary,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                                                    color = if (link != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                                 val detail = listOf(
                                                     plan.moduleName.ifBlank { plan.moduleId },
-                                                    plan.topicName,
-                                                    plan.estimatedTime
+                                                    plan.topicName
                                                 ).filter { it.isNotBlank() }.joinToString(" • ")
                                                 if (detail.isNotBlank()) {
                                                     Text(
@@ -452,7 +598,7 @@ fun BytewiseScreen(
                                                 }
                                             }
                                             LumaPillBadge(
-                                                label = if (done) "Done" else (plan.sessionId.ifBlank { "Plan" }),
+                                                label = if (done) "Done" else "Plan",
                                                 color = rowTint
                                             )
                                         }
@@ -480,6 +626,10 @@ fun BytewiseScreen(
                 }
                 LumaCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
                     recent.forEachIndexed { idx, rec ->
+                        val matchPlan = bw.plannedLectures.firstOrNull { it.day == rec.day }
+                        val sourceEvtId = matchPlan?.let { BytewiseSyncManager.eventIdForPlan(it.planItemId) }
+                            ?: "bw_plan_manual:day_${rec.day}"
+                        val linkedRev = reviewsBySourceEventId[sourceEvtId]
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -508,6 +658,26 @@ fun BytewiseScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                onClick = {
+                                    onOpenSessionReview(
+                                        linkedRev,
+                                        "Day ${rec.day}: ${rec.title}",
+                                        sourceEvtId
+                                    )
+                                },
+                                shape = RoundedCornerShape(9.dp),
+                                color = ext.cardSoftBg,
+                                border = BorderStroke(0.75.dp, ext.cardBorder)
+                            ) {
+                                Text(
+                                    text = if (linkedRev != null) "Edit Notes" else "Review",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -613,16 +783,5 @@ fun BytewiseScreen(
                 }
             }
         }
-    }
-
-    selectedPlannedLecture?.let { plan ->
-        PlannedBytewiseLectureDialog(
-            plan = plan,
-            completed = bw.isPlanCompleted(plan),
-            todayIso = state.todayIso,
-            customCategoryColors = state.settings.customCategoryColors,
-            onDismiss = { selectedPlannedLecture = null },
-            onOpenBytewiseApp = onOpenBytewiseApp
-        )
     }
 }

@@ -630,6 +630,7 @@ internal fun CustomizeRulesSubScreen(
                         KeyValueMonoRow("Personal Task", "+${(planned[EventCategory.PERSONAL_TASK] ?: 30.0).toInt()} pts/hr")
                         KeyValueMonoRow("Assignment / Project", "+${(planned[EventCategory.ASSIGNMENT] ?: 25.0).toInt()} pts/hr")
                         KeyValueMonoRow("Bytewise Session", "+${PointRules.BYTEWISE_POINTS_PER_HOUR.toInt()} pts/hr")
+                        KeyValueMonoRow("Missed Bytewise Session", "${PointRules.BYTEWISE_MISSED_POINTS.toInt()} pts")
                         KeyValueMonoRow("Blank Waking Hour", "${PointRules.BLANK_POINTS_PER_HOUR.toInt()} pts/hr")
                         KeyValueMonoRow("Skipped Planned Task", "${PointRules.SKIPPED_POINTS_PER_HOUR.toInt()} pts/hr")
                         KeyValueMonoRow("Oversleep (>8h)", "${PointRules.OVERSLEEP_POINTS_PER_HOUR.toInt()} pts/hr")
@@ -926,11 +927,21 @@ internal fun CollegeModuleSubScreen(
     onUpdateModuleSettings: (Boolean?, String?, Boolean?, Boolean?, Boolean?) -> Unit,
     onOpenBytewise: () -> Unit,
     onSyncBytewise: () -> Unit,
+    onUpdateBytewiseDefaults: (
+        Boolean?, Int?, Int?, Boolean?, Int?, Boolean?, Boolean?, Boolean?, Boolean?, Boolean?, String?, String?, Int?
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+    onApplyBytewiseDefaultsToUpcoming: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val settings = state.settings
     val ext = LocalLumaColors.current
     var labelDraft by remember(settings.collegeCustomLabel) { mutableStateOf(settings.collegeCustomLabel) }
+    val tones = remember { io.github.impostor343.luma.reminders.AlarmPlayer.listTones(context) }
+    var showBwAlarmPicker by remember { mutableStateOf(false) }
+    val currentToneTitle = remember(tones, settings.bytewiseDefaultAlarmToneUri) {
+        tones.firstOrNull { it.uri == settings.bytewiseDefaultAlarmToneUri }?.title.orEmpty()
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
@@ -1009,10 +1020,10 @@ internal fun CollegeModuleSubScreen(
 
         item {
             LumaCard {
-                SettingsSectionHeading(icon = Icons.Rounded.Code, title = "Bytewise Offline Companion")
+                SettingsSectionHeading(icon = Icons.Rounded.Code, title = "Bytewise Two-Way Sync")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Package: com.bytewise.app • Read-only signature-verified offline sync.",
+                    text = "Signature-verified two-way offline sync • +30 pts/hr completed • -5 pts if planned session is missed.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1038,6 +1049,180 @@ internal fun CollegeModuleSubScreen(
                 }
             }
         }
+
+        item {
+            LumaCard {
+                SettingsSectionHeading(icon = Icons.Rounded.NotificationsActive, title = "Bytewise Session Defaults")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Default timing, time limit, reminders, voice/sound & end-of-session flash check applied to synced Bytewise plans.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+
+                SettingsSwitchRow(
+                    title = "Auto-Schedule Synced Plans",
+                    subtitle = "Automatically place Bytewise planned dates onto your Luma timeline with reminders & flash checks",
+                    checked = settings.bytewiseAutoSchedulePlanned,
+                    onCheckedChange = { onUpdateBytewiseDefaults(it, null, null, null, null, null, null, null, null, null, null, null, null) }
+                )
+
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Default Start Time", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(
+                            "Starting time used when Bytewise only provides a planned date",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            TimePickerDialog(
+                                context,
+                                { _, h, m ->
+                                    onUpdateBytewiseDefaults(null, h * 60 + m, null, null, null, null, null, null, null, null, null, null, null)
+                                },
+                                settings.bytewiseDefaultStartMinutes / 60,
+                                settings.bytewiseDefaultStartMinutes % 60,
+                                settings.use24HourTime
+                            ).show()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, ext.cardBorder)
+                    ) {
+                        Text(
+                            io.github.impostor343.luma.ui.components.formatTimeMinutes(settings.bytewiseDefaultStartMinutes),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFontFamily)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    title = "Use Bytewise Estimated Duration",
+                    subtitle = "Parse Bytewise's estimated time automatically (falls back to default duration below)",
+                    checked = settings.bytewiseUseEstimatedDuration,
+                    onCheckedChange = { onUpdateBytewiseDefaults(null, null, null, it, null, null, null, null, null, null, null, null, null) }
+                )
+
+                Spacer(Modifier.height(6.dp))
+                Text("Default Time Limit", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf(30, 45, 60, 90, 120)) { mins ->
+                        LumaFilterPill(
+                            label = if (mins >= 60 && mins % 60 == 0) "${mins / 60}h" else "${mins}m",
+                            selected = settings.bytewiseDefaultDurationMinutes == mins,
+                            onClick = { onUpdateBytewiseDefaults(null, null, mins, null, null, null, null, null, null, null, null, null, null) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Text("Remind Before Start", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf(0, 5, 10, 15, 30, 60)) { mins ->
+                        LumaFilterPill(
+                            label = if (mins == 0) "At start" else "${mins}m before",
+                            selected = settings.bytewiseDefaultRemindBeforeMinutes == mins,
+                            onClick = { onUpdateBytewiseDefaults(null, null, null, null, mins, null, null, null, null, null, null, null, null) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    title = "Notifications",
+                    subtitle = "Show notification before and at session start",
+                    checked = settings.bytewiseDefaultNotification,
+                    onCheckedChange = { onUpdateBytewiseDefaults(null, null, null, null, null, it, null, null, null, null, null, null, null) }
+                )
+                SettingsSwitchRow(
+                    title = "Flash Interruption at Start",
+                    subtitle = "Pop up Luma Flash alert when a Bytewise session begins",
+                    checked = settings.bytewiseDefaultFlashStart,
+                    onCheckedChange = { onUpdateBytewiseDefaults(null, null, null, null, null, null, it, null, null, null, null, null, null) }
+                )
+                SettingsSwitchRow(
+                    title = "End-of-Session Flash Check",
+                    subtitle = "When end time hits, prompt Completed / Not Completed (-5 pts) / Snooze",
+                    checked = settings.bytewiseDefaultFlashEnd,
+                    onCheckedChange = { onUpdateBytewiseDefaults(null, null, null, null, null, null, null, it, null, null, null, null, null) }
+                )
+                SettingsSwitchRow(
+                    title = "Vibrate",
+                    subtitle = "Vibrate when Bytewise alerts trigger",
+                    checked = settings.bytewiseDefaultVibrate,
+                    onCheckedChange = { onUpdateBytewiseDefaults(null, null, null, null, null, null, null, null, null, it, null, null, null) }
+                )
+                SettingsSwitchRow(
+                    title = "Sound / Read Label",
+                    subtitle = "Play configured sound or read session title aloud",
+                    checked = settings.bytewiseDefaultSound,
+                    onCheckedChange = { onUpdateBytewiseDefaults(null, null, null, null, null, null, null, null, it, null, null, null, null) }
+                )
+
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showBwAlarmPicker = true },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ext.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Default Alert Mode: " + io.github.impostor343.luma.ui.screens.calendar.alarmChoiceLabel(
+                            settings.bytewiseDefaultAlarmMode,
+                            currentToneTitle
+                        ),
+                        maxLines = 1
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Text("End-Check Snooze Duration", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 10, 15).forEach { sm ->
+                        LumaFilterPill(
+                            label = "$sm min",
+                            selected = settings.bytewiseDefaultSnoozeMinutes == sm,
+                            onClick = { onUpdateBytewiseDefaults(null, null, null, null, null, null, null, null, null, null, null, null, sm) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                LumaTonalButton(
+                    text = "Apply Defaults to Upcoming Sessions",
+                    onClick = onApplyBytewiseDefaultsToUpcoming,
+                    icon = Icons.Rounded.EventRepeat,
+                    modifier = Modifier.fillMaxWidth().testTag("settings_apply_bytewise_defaults")
+                )
+            }
+        }
+    }
+
+    if (showBwAlarmPicker) {
+        io.github.impostor343.luma.ui.screens.calendar.AlarmSoundPickerDialog(
+            tones = tones,
+            selectedMode = settings.bytewiseDefaultAlarmMode,
+            selectedToneUri = settings.bytewiseDefaultAlarmToneUri,
+            onPick = { mode, uri, _ ->
+                onUpdateBytewiseDefaults(null, null, null, null, null, null, null, null, null, null, mode, uri, null)
+                showBwAlarmPicker = false
+            },
+            onDismiss = { showBwAlarmPicker = false }
+        )
     }
 }
 

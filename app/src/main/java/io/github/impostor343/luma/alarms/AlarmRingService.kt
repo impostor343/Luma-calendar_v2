@@ -13,8 +13,8 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
-import android.os.Bundle
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -40,7 +40,11 @@ import java.util.UUID
 
 /**
  * Foreground service that rings an alarm until it is stopped, snoozed, or 5 minutes pass.
- * Running as a foreground service (media playback type) keeps the sound alive with the screen off.
+ * Preserves Luma's exact alarm outcome tracking (STOPPED / SNOOZED / IGNORED) while supporting:
+ * - Default & custom alarm tones (with optional 30s gradual volume increase)
+ * - Read aloud label via TTS on STREAM_ALARM
+ * - Vibrate-only mode AND optional vibration alongside tone/speech
+ * - Per-alarm configurable snooze duration
  */
 class AlarmRingService : Service() {
 
@@ -48,11 +52,15 @@ class AlarmRingService : Service() {
         const val ACTION_RING = "io.github.impostor343.luma.ACTION_ALARM_RING"
         const val ACTION_STOP = "io.github.impostor343.luma.ACTION_ALARM_STOP"
         const val ACTION_SNOOZE = "io.github.impostor343.luma.ACTION_ALARM_SNOOZE"
+        const val ACTION_RING_FINISHED = "io.github.impostor343.luma.ACTION_ALARM_RING_FINISHED"
         const val EXTRA_LABEL = "extra_alarm_label"
+        const val EXTRA_SNOOZE_MINUTES = "extra_alarm_snooze_minutes"
+        const val EXTRA_SOUND_MODE = "extra_alarm_sound_mode"
         const val CHANNEL_ID = "luma_alarms"
         const val NOTIFICATION_ID = 4411
         const val RING_MS = 5 * 60_000L
         private const val SPEAK_EVERY_MS = 8_000L
+        private const val GRADUAL_RAMP_STEPS = 30
         const val OUTCOME_STOPPED = "STOPPED"
         const val OUTCOME_SNOOZED = "SNOOZED"
         const val OUTCOME_IGNORED = "IGNORED"
@@ -62,6 +70,8 @@ class AlarmRingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var alarmId: String? = null
     private var label: String = "Alarm"
+    private var snoozeMinutes: Int = AlarmScheduler.SNOOZE_MINUTES.toInt()
+    private var soundMode: String = AlarmPlayer.MODE_TONE
     private var player: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var vibrator: Vibrator? = null
@@ -75,16 +85,18 @@ class AlarmRingService : Service() {
                 if (id != null) startRinging(id)
             }
             ACTION_STOP -> finishWith(OUTCOME_STOPPED)
-            ACTION_SNOOZE -> finishWith(OUTCOME_SNOOZED)
+            ACTION_SNOOZE -> finishWith(OUTCOME_SNOOZE_VALUE)
         }
         return START_NOT_STICKY
     }
+
+    private val OUTCOME_SNOOZE_VALUE get() = OUTCOME_SNOOZED
 
     private fun startRinging(id: String) {
         if (alarmId != null) return // already ringing
         alarmId = id
         ensureChannel()
-        goForeground(buildNotification("Alarm", id))
+        goForeground(buildNotification("Alarm", id, snoozeMinutes, soundMode))
 
         scope.launch {
             val alarm = LumaDatabase.getInstance(applicationContext).alarmDao().getById(id)
@@ -94,7 +106,9 @@ class AlarmRingService : Service() {
                     return@post
                 }
                 label = alarm.label.ifBlank { "Alarm" }
-                notifyUpdate(buildNotification(label, id))
+                snoozeMinutes = alarm.snoozeMinutes.coerceIn(1, 60)
+                soundMode = alarm.soundMode
+                notifyUpdate(buildNotification(label, id, snoozeMinutes, soundMode))
                 startSound(alarm)
                 handler.postDelayed({ finishWith(OUTCOME_IGNORED) }, RING_MS)
             }
@@ -104,16 +118,22 @@ class AlarmRingService : Service() {
     private fun startSound(alarm: AlarmEntity) {
         when (alarm.soundMode) {
             AlarmPlayer.MODE_VIBRATE_ONLY -> startVibration()
-            AlarmPlayer.MODE_READ_ALOUD -> startSpeaking()
-            else -> startTone(alarm.soundUri)
+            AlarmPlayer.MODE_READ_ALOUD -> {
+                startSpeaking()
+                if (alarm.vibrate) startVibration()
+            }
+            else -> {
+                startTone(alarm.soundUri, alarm.gradualVolume)
+                if (alarm.vibrate) startVibration()
+            }
         }
     }
 
-    private fun startTone(uriString: String?) {
+    private fun startTone(uriString: String?, gradualVolume: Boolean) {
         val uri: Uri = if (!uriString.isNullOrBlank()) Uri.parse(uriString)
         else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         runCatching {
-            player = MediaPlayer().apply {
+            val mp = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -123,12 +143,28 @@ class AlarmRingService : Service() {
                 setDataSource(applicationContext, uri)
                 isLooping = true
                 prepare()
+                if (gradualVolume) {
+                    setVolume(0.15f, 0.15f)
+                }
                 start()
             }
+            player = mp
+            if (gradualVolume) {
+                scheduleVolumeRamp(mp, step = 1)
+            }
         }.onFailure {
-            // Fall back to the default alarm tone if the chosen tone cannot be played.
-            if (uriString != null) startTone(null)
+            if (uriString != null) startTone(null, gradualVolume)
         }
+    }
+
+    private fun scheduleVolumeRamp(mp: MediaPlayer, step: Int) {
+        if (player !== mp || step > GRADUAL_RAMP_STEPS) return
+        handler.postDelayed({
+            if (player !== mp) return@postDelayed
+            val level = (0.15f + (0.85f * step / GRADUAL_RAMP_STEPS)).coerceIn(0.15f, 1f)
+            runCatching { mp.setVolume(level, level) }
+            scheduleVolumeRamp(mp, step + 1)
+        }, 1_000L)
     }
 
     private fun startSpeaking() {
@@ -155,18 +191,20 @@ class AlarmRingService : Service() {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-        // Repeat from index 0 until cancelled
-        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0))
+        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0))
     }
 
-    /** Stops every sound and vibration, records the outcome, and removes the service. */
+    /** Stops every sound and vibration, records the outcome, notifies ringing UI to close, and removes the service. */
     private fun finishWith(outcome: String?) {
         handler.removeCallbacksAndMessages(null)
         stopSound()
         val id = alarmId
+        val activeSnooze = snoozeMinutes
         alarmId = null
         if (id != null && outcome != null) {
-            if (outcome == OUTCOME_SNOOZED) AlarmScheduler.scheduleSnooze(applicationContext, id)
+            if (outcome == OUTCOME_SNOOZED) {
+                AlarmScheduler.scheduleSnooze(applicationContext, id, activeSnooze)
+            }
             val app = applicationContext
             scope.launch {
                 LumaDatabase.getInstance(app).alarmDao().insertOutcome(
@@ -181,6 +219,9 @@ class AlarmRingService : Service() {
                 LumaWidgetUpdater.refreshAll(app)
             }
         }
+        sendBroadcast(
+            Intent(ACTION_RING_FINISHED).apply { setPackage(packageName) }
+        )
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -212,20 +253,22 @@ class AlarmRingService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(CHANNEL_ID, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Alarms that ring at a set time"
-            setSound(null, null) // sound is played by the alarm itself
+            setSound(null, null)
             enableVibration(false)
         }
         nm.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(title: String, id: String): Notification {
+    private fun buildNotification(title: String, id: String, snoozeMin: Int, mode: String): Notification {
         val fullScreen = PendingIntent.getActivity(
             this,
             1,
             Intent(this, AlarmRingActivity::class.java).apply {
                 putExtra(AlarmScheduler.EXTRA_ALARM_ID, id)
                 putExtra(EXTRA_LABEL, title)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                putExtra(EXTRA_SNOOZE_MINUTES, snoozeMin)
+                putExtra(EXTRA_SOUND_MODE, mode)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -241,13 +284,13 @@ class AlarmRingService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_luma_notification)
-            .setContentTitle("Alarm: $title")
-            .setContentText("Stop or snooze the alarm")
+            .setContentTitle("Alarm • $title")
+            .setContentText("Tap to open, stop, or snooze ($snoozeMin min)")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
             .setFullScreenIntent(fullScreen, true)
-            .addAction(0, "Snooze", snoozePi)
+            .addAction(0, "Snooze ${snoozeMin}m", snoozePi)
             .addAction(0, "Stop", stopPi)
             .build()
     }

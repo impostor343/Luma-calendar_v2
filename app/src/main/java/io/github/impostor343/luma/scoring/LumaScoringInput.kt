@@ -1,9 +1,11 @@
 package io.github.impostor343.luma.scoring
 
 import io.github.impostor343.luma.data.db.BytewiseCompletionEntity
+import io.github.impostor343.luma.data.db.BytewisePlannedLectureEntity
 import io.github.impostor343.luma.data.db.CalendarEventEntity
 import io.github.impostor343.luma.data.db.FreestyleLogEntity
 import io.github.impostor343.luma.data.model.EventCategory
+import io.github.impostor343.luma.sync.BytewisePlansParser
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -41,6 +43,7 @@ data class MonthWrap(
 object LumaScoringInput {
     private const val DEFAULT_BLOCK_MINUTES = 30
     private const val BYTEWISE_SOURCE = "Bytewise (unplanned)"
+    private const val BYTEWISE_MISSED_SOURCE = "Missed Bytewise"
     private const val SKIPPED_SOURCE = "Skipped plan"
     private const val OVERSLEEP_SOURCE = "Oversleep"
     private const val BLANK_SOURCE = "Blank time"
@@ -126,10 +129,11 @@ object LumaScoringInput {
         completions: List<BytewiseCompletionEntity>,
         zone: ZoneId,
         sleeps: List<SleepRecord> = emptyList(),
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        plannedLectures: List<BytewisePlannedLectureEntity> = emptyList()
     ): DayScore? {
         val intervals = sleepIntervals(dateIso, sleeps, zone, nowMs)
-        val items = itemsFor(dateIso, todayIso, nowMinute, events, freestyle, completions, zone) +
+        val items = itemsFor(dateIso, todayIso, nowMinute, events, freestyle, completions, zone, plannedLectures) +
             oversleepItems(dateIso, sleeps, nowMs, zone) +
             blankHourItems(dateIso, todayIso, nowMinute, events, freestyle, completions, zone, intervals)
         return LumaScoring.scoreDay(dateIso, items, todayIso, nowMinute, intervals)
@@ -142,21 +146,50 @@ object LumaScoringInput {
         events: List<CalendarEventEntity>,
         freestyle: List<FreestyleLogEntity>,
         completions: List<BytewiseCompletionEntity>,
-        zone: ZoneId
+        zone: ZoneId,
+        plannedLectures: List<BytewisePlannedLectureEntity> = emptyList()
     ): List<ScoreItem> {
         val now = if (dateIso == todayIso) nowMinute else LumaScoring.MINUTES_PER_DAY
         val items = mutableListOf<ScoreItem>()
+        val dayEvents = events.filter { it.dateIso == dateIso }
+        val eventIdsOnDay = dayEvents.map { it.id }.toSet()
+        var completedBytewiseEventCount = 0
 
-        events.filter { it.dateIso == dateIso }.forEach { e ->
+        dayEvents.forEach { e ->
             val category = EventCategory.fromNameOrDefault(e.category)
             val rate = plannedRates[category] ?: return@forEach   // Event, Reminder, Diary: no points
             val start = e.startTimeMinutes ?: return@forEach
             val end = e.endTimeMinutes?.takeIf { it > start } ?: (start + DEFAULT_BLOCK_MINUTES)
             if (e.isCompleted) {
+                if (category == EventCategory.BYTEWISE) completedBytewiseEventCount++
                 items += ScoreItem(start, end, rate, "Planned: ${category.label}")
             } else if (end <= now) {
-                items += ScoreItem(start, end, PointRules.SKIPPED_POINTS_PER_HOUR, SKIPPED_SOURCE)
+                if (category == EventCategory.BYTEWISE) {
+                    // Missing a planned Bytewise session always deducts flat -5 points (configurable).
+                    val durationMins = (end - start).coerceAtLeast(1)
+                    val hourlyPenalty = PointRules.BYTEWISE_MISSED_POINTS * 60.0 / durationMins.toDouble()
+                    items += ScoreItem(start, end, hourlyPenalty, BYTEWISE_MISSED_SOURCE)
+                } else {
+                    items += ScoreItem(start, end, PointRules.SKIPPED_POINTS_PER_HOUR, SKIPPED_SOURCE)
+                }
             }
+        }
+
+        // Also apply flat -5 deduction for past-due planned Bytewise lectures that were not scheduled as timed events and not completed.
+        if (plannedLectures.isNotEmpty() && dateIso < todayIso) {
+            val activeCompletions = completions.filter { it.isActive }
+            val activeDays = activeCompletions.map { it.day }.toSet()
+            val activeSessionIds = activeCompletions.mapNotNull { it.sessionId.ifBlank { null } }.toSet()
+            plannedLectures
+                .filter { it.scheduledDate == dateIso }
+                .forEach { plan ->
+                    val linkedEventId = "bw_plan_${plan.planItemId}"
+                    if (linkedEventId in eventIdsOnDay) return@forEach
+                    if (!BytewisePlansParser.isCompleted(plan, activeDays, activeSessionIds)) {
+                        // Deduct exact BYTEWISE_MISSED_POINTS (-5.0) in the final waking hour of that past day.
+                        items += ScoreItem(23 * 60, 24 * 60, PointRules.BYTEWISE_MISSED_POINTS, BYTEWISE_MISSED_SOURCE)
+                    }
+                }
         }
 
         freestyle.filter { it.dateIso == dateIso }.forEach { f ->
@@ -166,10 +199,16 @@ object LumaScoringInput {
             items += ScoreItem(s, s + f.durationMinutes.coerceAtLeast(0), rate, source)
         }
 
+        // Deduplicate completions already scored via completed planned BYTEWISE events on the same day.
+        var skippedForPlanned = 0
         completions
             .filter { it.isActive && it.localDate == dateIso }
-            .distinctBy { it.sessionId }
+            .distinctBy { it.sessionId.ifBlank { "day_${it.day}" } }
             .forEach { c ->
+                if (skippedForPlanned < completedBytewiseEventCount) {
+                    skippedForPlanned++
+                    return@forEach
+                }
                 val s = parseMinute(c.localTime) ?: return@forEach
                 items += ScoreItem(s, s + DEFAULT_BLOCK_MINUTES, PointRules.BYTEWISE_POINTS_PER_HOUR, BYTEWISE_SOURCE)
             }
@@ -231,7 +270,8 @@ object LumaScoringInput {
         completions: List<BytewiseCompletionEntity>,
         zone: ZoneId,
         sleeps: List<SleepRecord>,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        plannedLectures: List<BytewisePlannedLectureEntity> = emptyList()
     ): Map<String, Face> {
         val first = firstTrackedDate(events, freestyle, zone) ?: return emptyMap()
         val result = mutableMapOf<String, Face>()
@@ -239,7 +279,7 @@ object LumaScoringInput {
         val last = LocalDate.parse(todayIso)
         while (!day.isAfter(last)) {
             val iso = day.toString()
-            dayScore(iso, todayIso, nowMinute, events, freestyle, completions, zone, sleeps, nowMs)
+            dayScore(iso, todayIso, nowMinute, events, freestyle, completions, zone, sleeps, nowMs, plannedLectures)
                 ?.percent?.let { result[iso] = LumaScoring.bandFor(it) }
             day = day.plusDays(1)
         }
@@ -266,7 +306,8 @@ object LumaScoringInput {
         completions: List<BytewiseCompletionEntity>,
         zone: ZoneId,
         sleeps: List<SleepRecord> = emptyList(),
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        plannedLectures: List<BytewisePlannedLectureEntity> = emptyList()
     ): List<MonthWrap> {
         val first = firstTrackedDate(events, freestyle, zone) ?: return emptyList()
         var month = YearMonth.parse(first.take(7))
@@ -274,7 +315,7 @@ object LumaScoringInput {
         val result = mutableListOf<MonthWrap>()
         var previous: Int? = null
         while (!month.isAfter(last)) {
-            val wrap = buildMonth(month, first, todayIso, nowMinute, events, freestyle, completions, zone, sleeps, nowMs, previous)
+            val wrap = buildMonth(month, first, todayIso, nowMinute, events, freestyle, completions, zone, sleeps, nowMs, previous, plannedLectures)
             result += wrap
             previous = wrap.percent
             month = month.plusMonths(1)
@@ -293,13 +334,14 @@ object LumaScoringInput {
         zone: ZoneId,
         sleeps: List<SleepRecord>,
         nowMs: Long,
-        previousPercent: Int?
+        previousPercent: Int?,
+        plannedLectures: List<BytewisePlannedLectureEntity> = emptyList()
     ): MonthWrap {
         val days = (1..month.lengthOfMonth())
             .map { month.atDay(it).toString() }
             .filter { it >= firstTracked && it <= todayIso }
             .mapNotNull { dateIso ->
-                dayScore(dateIso, todayIso, nowMinute, events, freestyle, completions, zone, sleeps, nowMs)
+                dayScore(dateIso, todayIso, nowMinute, events, freestyle, completions, zone, sleeps, nowMs, plannedLectures)
             }
 
         val percent = LumaScoring.monthPercent(days, null)
