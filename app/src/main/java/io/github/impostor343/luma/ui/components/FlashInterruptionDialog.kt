@@ -1,0 +1,128 @@
+package io.github.impostor343.luma.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import io.github.impostor343.luma.data.db.CalendarEventEntity
+import io.github.impostor343.luma.data.model.EventCategory
+import io.github.impostor343.luma.data.model.MascotExpression
+import io.github.impostor343.luma.ui.theme.LocalLumaColors
+import io.github.impostor343.luma.ui.theme.categoryColor
+
+/**
+ * In-app Flash Interruption panel triggered when a scheduled task starts, ends, or needs confirmation.
+ */
+@Composable
+fun FlashInterruptionDialog(
+    event: CalendarEventEntity,
+    customColors: Map<String, String>,
+    onOpenTask: () -> Unit,
+    onMarkCompleted: () -> Unit,
+    onMarkNotCompleted: () -> Unit,
+    onSnooze: () -> Unit,
+    onDismiss: () -> Unit,
+    onPauseInterruptions: () -> Unit
+) {
+    val category = EventCategory.fromNameOrDefault(event.category)
+    val color = categoryColor(event.category, customColors)
+    val ext = LocalLumaColors.current
+
+    Dialog(onDismissRequest = onDismiss) {
+        LumaCard(
+            contentPadding = PaddingValues(20.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LumaMascotImage(
+                    expression = MascotExpression.NEUTRAL,
+                    size = 56.dp
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Flash Reminder",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = event.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            CategoryPill(label = category.label, color = color)
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "${event.dateIso} • ${formatTimeRange(event.startTimeMinutes, event.endTimeMinutes)}" +
+                    if (event.location.isNotBlank()) " • ${event.location}" else "",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (event.description.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = event.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Text("Did you complete this task?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onMarkCompleted,
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_mark_completed"),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Yes") }
+                OutlinedButton(
+                    onClick = onMarkNotCompleted,
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_mark_not_completed"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ext.cardBorder)
+                ) { Text("No") }
+                OutlinedButton(
+                    onClick = onSnooze,
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_snooze"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ext.cardBorder)
+                ) { Text("Snooze") }
+            }
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = onOpenTask, modifier = Modifier.align(Alignment.End)) {
+                Text("Open task details")
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = onPauseInterruptions) {
+                    Text("Pause Flash Alerts", style = MaterialTheme.typography.labelMedium)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Dismiss", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}

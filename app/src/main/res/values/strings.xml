@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Luma</string>
+    <string name="app_tagline">Your Life, Together</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_college">College</string>
+    <string name="nav_bytewise">Bytewise</string>
+    <string name="nav_reviews">Reviews</string>
+    <string name="nav_settings">Settings</string>
+    <string name="widget_mascot_label">Luma Mascot</string>
+    <string name="widget_mascot_desc">Transparent face-only Luma mascot with optional deadline count</string>
+    <string name="widget_calendar_label">Luma Monthly Calendar</string>
+    <string name="widget_calendar_desc">Large readable monthly calendar with colour-coded events</string>
+    <string name="widget_agenda_label">Luma College &amp; Personal Agenda</string>
+    <string name="widget_agenda_desc">Toggle between live College lectures &amp; attendance and Personal tasks</string>
+    <string name="notification_channel_reminders">Luma Reminders</string>
+    <string name="notification_channel_flash">Luma Flash Interruptions</string>
+    <string name="action_mark_done">Mark Done</string>
+    <string name="action_snooze">Snooze 10m</string>
+    <string name="action_dismiss">Dismiss</string>
+</resources>

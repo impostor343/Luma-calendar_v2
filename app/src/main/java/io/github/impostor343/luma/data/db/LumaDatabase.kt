@@ -1,0 +1,236 @@
+package io.github.impostor343.luma.data.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [
+        CalendarEventEntity::class,
+        ReminderRuleEntity::class,
+        FreestyleLogEntity::class,
+        SemesterEntity::class,
+        SubjectEntity::class,
+        TimetableLectureEntity::class,
+        AttendanceRecordEntity::class,
+        AttendanceHistoryEntity::class,
+        ReviewEntity::class,
+        SeriesEntity::class,
+        MascotDailyStateEntity::class,
+        BytewiseCompletionEntity::class,
+        ResultSemesterEntity::class,
+        ResultSubjectEntity::class,
+        InternalMarksEntity::class,
+        BytewiseSyncEventLogEntity::class,
+        BytewiseSyncMetaEntity::class,
+        BytewisePlannedLectureEntity::class,
+        DiaryEntryEntity::class,
+        AlarmEntity::class,
+        AlarmOutcomeEntity::class
+    ],
+    version = 15,
+    exportSchema = false
+)
+abstract class LumaDatabase : RoomDatabase() {
+    abstract fun calendarEventDao(): CalendarEventDao
+    abstract fun reminderRuleDao(): ReminderRuleDao
+    abstract fun freestyleLogDao(): FreestyleLogDao
+    abstract fun collegeDao(): CollegeDao
+    abstract fun reviewDao(): ReviewDao
+    abstract fun seriesDao(): SeriesDao
+    abstract fun mascotStateDao(): MascotStateDao
+    abstract fun bytewiseSyncDao(): BytewiseSyncDao
+    abstract fun diaryDao(): DiaryDao
+    abstract fun alarmDao(): AlarmDao
+    abstract fun resultsDao(): ResultsDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: LumaDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `diary_entries` (
+                        `id` TEXT NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `timeMinutes` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `body` TEXT NOT NULL,
+                        `mood` TEXT NOT NULL,
+                        `tagsCsv` TEXT NOT NULL,
+                        `linkedCalendarEventId` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_entries_dateIso` ON `diary_entries` (`dateIso`)")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reminder_rules` ADD COLUMN `alarmMode` TEXT")
+                db.execSQL("ALTER TABLE `reminder_rules` ADD COLUMN `alarmSoundUri` TEXT")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `alarms` (`id` TEXT NOT NULL, `hour` INTEGER NOT NULL, `minute` INTEGER NOT NULL, `label` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `soundMode` TEXT NOT NULL, `soundUri` TEXT, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `alarm_outcomes` (`id` TEXT NOT NULL, `alarmId` TEXT NOT NULL, `dateIso` TEXT NOT NULL, `outcome` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reviews` ADD COLUMN `goodThings` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `reviews` ADD COLUMN `badThings` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `diary_entries` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'PERSONAL'")
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `calendar_events` ADD COLUMN `earlyFinishEnabled` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `result_semesters` (`id` TEXT NOT NULL, `yearNumber` INTEGER NOT NULL, `semesterNumber` INTEGER NOT NULL, `spi` REAL, `pdfUri` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_result_semesters_yearNumber_semesterNumber` ON `result_semesters` (`yearNumber`, `semesterNumber`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `result_subjects` (`id` TEXT NOT NULL, `resultSemesterId` TEXT NOT NULL, `name` TEXT NOT NULL, `credits` REAL NOT NULL, `grade` TEXT NOT NULL, `gradePoint` REAL NOT NULL, `passed` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_result_subjects_resultSemesterId` ON `result_subjects` (`resultSemesterId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `internal_marks` (`id` TEXT NOT NULL, `subjectId` TEXT NOT NULL, `mid1` REAL, `mid2` REAL, `manualAttendancePercent` REAL, `firstFourDaysAttended` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_internal_marks_subjectId` ON `internal_marks` (`subjectId`)")
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reviews` ADD COLUMN `trackCompletion` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `reviews` ADD COLUMN `isCompleted` INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Existing alarms repeated every day, so they keep repeating every day.
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `repeatDays` TEXT NOT NULL DEFAULT '1,2,3,4,5,6,7'")
+            }
+        }
+
+        /** Adds the series table and the episode reference on reviews. */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `series` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `coverText` TEXT NOT NULL, `seasonEpisodesCsv` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("ALTER TABLE `reviews` ADD COLUMN `episodeRef` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** Regular teaching/Holiday became Working day; Routines became Personal (Schedule group). */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE calendar_events SET category = 'WORKING_DAY' WHERE category = 'REGULAR_TEACHING_HOLIDAY'")
+                db.execSQL("UPDATE calendar_events SET category = 'PERSONAL_TASK' WHERE category = 'ROUTINE'")
+            }
+        }
+
+        /** Media reviews now use a 0..10 rating scale; convert existing 0..5 values without losing their meaning. */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE reviews SET rating = rating * 2 WHERE category IN ('MOVIES', 'SERIES')")
+            }
+        }
+
+
+        /** Give every legacy series a permanent six-digit numeric ID and link its existing episode reviews. */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val cursor = db.query("SELECT id, title FROM series")
+                val allSeries = mutableListOf<Pair<String, String>>()
+                cursor.use {
+                    while (it.moveToNext()) allSeries += it.getString(0) to it.getString(1)
+                }
+                val random = java.security.SecureRandom()
+                allSeries.forEach { (oldId, title) ->
+                    val newId = if (oldId.matches(Regex("\\d{6}"))) oldId else {
+                        var candidate: String
+                        do {
+                            candidate = (100000 + random.nextInt(900000)).toString()
+                            val check = db.query("SELECT COUNT(*) FROM series WHERE id = ?", arrayOf(candidate))
+                            val exists = check.use { it.moveToFirst() && it.getInt(0) > 0 }
+                        } while (exists)
+                        db.execSQL("UPDATE series SET id = ? WHERE id = ?", arrayOf(candidate, oldId))
+                        candidate
+                    }
+                    // Also attach any legacy title-only episode rows to the permanent ID.
+                    db.execSQL(
+                        "UPDATE reviews SET episodeRef = ? || episodeRef WHERE category = 'SERIES' AND title = ? AND episodeRef NOT LIKE ?",
+                        arrayOf(newId, title, "$newId%")
+                    )
+                }
+            }
+        }
+
+        /** Adds read-only local table for Planned Bytewise Lectures synced via offline IPC. */
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `bytewise_planned_lectures` (
+                        `planItemId` TEXT NOT NULL,
+                        `moduleId` TEXT NOT NULL,
+                        `moduleName` TEXT NOT NULL,
+                        `scheduledDate` TEXT NOT NULL,
+                        `day` INTEGER NOT NULL,
+                        `sessionId` TEXT NOT NULL,
+                        `topicId` TEXT NOT NULL,
+                        `topicName` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `phase` TEXT NOT NULL,
+                        `estimatedTime` TEXT NOT NULL,
+                        `dayFocus` TEXT NOT NULL,
+                        `orderInDay` INTEGER NOT NULL,
+                        `sessionsInDay` INTEGER NOT NULL,
+                        `planReason` TEXT NOT NULL,
+                        `planUpdatedAt` TEXT NOT NULL,
+                        `sourceEpoch` TEXT NOT NULL,
+                        `syncedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`planItemId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_planned_lectures_scheduledDate` ON `bytewise_planned_lectures` (`scheduledDate`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_planned_lectures_moduleId` ON `bytewise_planned_lectures` (`moduleId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_planned_lectures_day` ON `bytewise_planned_lectures` (`day`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bytewise_planned_lectures_sessionId` ON `bytewise_planned_lectures` (`sessionId`)")
+            }
+        }
+
+        fun getInstance(context: Context): LumaDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    LumaDatabase::class.java,
+                    "luma_local.db"
+                )
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+    }
+}

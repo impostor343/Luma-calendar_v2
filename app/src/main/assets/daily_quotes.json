@@ -1,0 +1,2198 @@
+[
+  {
+    "text": "Carpe diem. Seize the day, boys. Make your lives extraordinary.",
+    "speaker": "John Keating",
+    "source": "Dead Poets Society (1989)",
+    "category": "movie"
+  },
+  {
+    "text": "Do or do not. There is no try.",
+    "speaker": "Yoda",
+    "source": "The Empire Strikes Back (1980)",
+    "category": "movie"
+  },
+  {
+    "text": "It ain't about how hard you hit. It's about how hard you can get hit and keep moving forward.",
+    "speaker": "Rocky Balboa",
+    "source": "Rocky (1976)",
+    "category": "movie"
+  },
+  {
+    "text": "What we do in life echoes in eternity.",
+    "speaker": "Maximus",
+    "source": "Gladiator (2000)",
+    "category": "movie"
+  },
+  {
+    "text": "Part of the journey is the end.",
+    "speaker": "Tony Stark",
+    "source": "Avengers: Endgame (2019)",
+    "category": "movie"
+  },
+  {
+    "text": "Mankind was born on Earth. It was never meant to die here.",
+    "speaker": "Cooper",
+    "source": "Interstellar (2014)",
+    "category": "movie"
+  },
+  {
+    "text": "Don't ever let somebody tell you you can't do something.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness (2006)",
+    "category": "movie"
+  },
+  {
+    "text": "Hope is a good thing, maybe the best of things. And no good thing ever dies.",
+    "speaker": "Red",
+    "source": "The Shawshank Redemption (1994)",
+    "category": "movie"
+  },
+  {
+    "text": "Get busy living, or get busy dying.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption (1994)",
+    "category": "movie"
+  },
+  {
+    "text": "I am the one who knocks.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad (2008)",
+    "category": "series"
+  },
+  {
+    "text": "Fear is the mind-killer.",
+    "speaker": "Paul Atreides",
+    "source": "Dune (1965)",
+    "category": "book"
+  },
+  {
+    "text": "Not all those who wander are lost.",
+    "speaker": "J.R.R. Tolkien",
+    "source": "The Lord of the Rings: The Fellowship of the Ring (1954)",
+    "category": "book"
+  },
+  {
+    "text": "All we have to decide is what to do with the time that is given us.",
+    "speaker": "Gandalf",
+    "source": "The Lord of the Rings: The Fellowship of the Ring (1954)",
+    "category": "book"
+  },
+  {
+    "text": "It does not do to dwell on dreams and forget to live.",
+    "speaker": "Albus Dumbledore",
+    "source": "Harry Potter and the Sorcerer's Stone (1997)",
+    "category": "book"
+  },
+  {
+    "text": "The only thing we have to fear is fear itself.",
+    "speaker": "Franklin D. Roosevelt",
+    "source": "First Inaugural Address (1933)",
+    "category": "speech"
+  },
+  {
+    "text": "Stay hungry. Stay foolish.",
+    "speaker": "Steve Jobs",
+    "source": "Stanford Commencement Address (2005)",
+    "category": "speech"
+  },
+  {
+    "text": "The world is cruel, yet it is also very beautiful.",
+    "speaker": "Mikasa Ackerman",
+    "source": "Attack on Titan",
+    "category": "anime"
+  },
+  {
+    "text": "Give up on your dreams and die.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "anime"
+  },
+  {
+    "text": "The only thing we have to fear is fear itself.",
+    "speaker": "Franklin D. Roosevelt",
+    "source": "First Inaugural Address",
+    "category": "courage"
+  },
+  {
+    "text": "Our doubts are traitors.",
+    "speaker": "William Shakespeare",
+    "source": "Measure for Measure",
+    "category": "philosophy"
+  },
+  {
+    "text": "To thine own self be true.",
+    "speaker": "Polonius",
+    "source": "Hamlet",
+    "category": "self-belief"
+  },
+  {
+    "text": "There is nothing either good or bad, but thinking makes it so.",
+    "speaker": "Hamlet",
+    "source": "Hamlet",
+    "category": "philosophy"
+  },
+  {
+    "text": "The fault, dear Brutus, is not in our stars.",
+    "speaker": "Cassius",
+    "source": "Julius Caesar",
+    "category": "responsibility"
+  },
+  {
+    "text": "Cowards die many times before their deaths.",
+    "speaker": "Julius Caesar",
+    "source": "Julius Caesar",
+    "category": "courage"
+  },
+  {
+    "text": "It is not in the stars to hold our destiny but in ourselves.",
+    "speaker": "Cassius",
+    "source": "Julius Caesar",
+    "category": "responsibility"
+  },
+  {
+    "text": "The unexamined life is not worth living.",
+    "speaker": "Socrates",
+    "source": "Apology (Plato)",
+    "category": "philosophy"
+  },
+  {
+    "text": "He who has a why to live can bear almost any how.",
+    "speaker": "Friedrich Nietzsche",
+    "source": "Twilight of the Idols (attributed wording)",
+    "category": "purpose"
+  },
+  {
+    "text": "You have power over your mind—not outside events.",
+    "speaker": "Marcus Aurelius",
+    "source": "Meditations",
+    "category": "self-mastery"
+  },
+  {
+    "text": "Waste no more time arguing what a good man should be.",
+    "speaker": "Marcus Aurelius",
+    "source": "Meditations",
+    "category": "character"
+  },
+  {
+    "text": "The obstacle is the way.",
+    "speaker": "Marcus Aurelius (popular rendering)",
+    "source": "Meditations",
+    "category": "resilience"
+  },
+  {
+    "text": "Not all those who wander are lost.",
+    "speaker": "J. R. R. Tolkien",
+    "source": "The Fellowship of the Ring",
+    "category": "purpose"
+  },
+  {
+    "text": "All we have to decide is what to do with the time that is given us.",
+    "speaker": "Gandalf",
+    "source": "The Fellowship of the Ring",
+    "category": "purpose"
+  },
+  {
+    "text": "It does not do to dwell on dreams and forget to live.",
+    "speaker": "Albus Dumbledore",
+    "source": "Harry Potter and the Philosopher’s Stone",
+    "category": "life"
+  },
+  {
+    "text": "Fear is the mind-killer.",
+    "speaker": "Litany Against Fear",
+    "source": "Dune",
+    "category": "courage"
+  },
+  {
+    "text": "I must not fear. Fear is the mind-killer.",
+    "speaker": "Litany Against Fear",
+    "source": "Dune",
+    "category": "courage"
+  },
+  {
+    "text": "The mystery of life isn’t a problem to solve.",
+    "speaker": "Liet-Kynes",
+    "source": "Dune",
+    "category": "philosophy"
+  },
+  {
+    "text": "We used to look up at the sky and wonder.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "wonder"
+  },
+  {
+    "text": "Get busy living, or get busy dying.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "perseverance"
+  },
+  {
+    "text": "Hope is a good thing, maybe the best of things.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "hope"
+  },
+  {
+    "text": "What we do in life echoes in eternity.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "legacy"
+  },
+  {
+    "text": "I am the one who knocks.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "identity"
+  },
+  {
+    "text": "Do or do not. There is no try.",
+    "speaker": "Yoda",
+    "source": "The Empire Strikes Back",
+    "category": "discipline"
+  },
+  {
+    "text": "Carpe diem. Seize the day, boys.",
+    "speaker": "John Keating",
+    "source": "Dead Poets Society",
+    "category": "life"
+  },
+  {
+    "text": "You have a choice. You can be a victim, or you can be whatever else you want to be.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "agency"
+  },
+  {
+    "text": "Why do we fall? So we can learn to pick ourselves up.",
+    "speaker": "Thomas Wayne",
+    "source": "Batman Begins",
+    "category": "resilience"
+  },
+  {
+    "text": "You either die a hero, or live long enough to see yourself become the villain.",
+    "speaker": "Harvey Dent",
+    "source": "The Dark Knight",
+    "category": "morality"
+  },
+  {
+    "text": "Some men just want to watch the world burn.",
+    "speaker": "Alfred Pennyworth",
+    "source": "The Dark Knight",
+    "category": "human-nature"
+  },
+  {
+    "text": "Why so serious?",
+    "speaker": "The Joker",
+    "source": "The Dark Knight",
+    "category": "human-nature"
+  },
+  {
+    "text": "A man’s got to have a code.",
+    "speaker": "Bunk Moreland",
+    "source": "The Wire",
+    "category": "integrity"
+  },
+  {
+    "text": "Don’t tell me what I can’t do.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "self-belief"
+  },
+  {
+    "text": "We have to go back!",
+    "speaker": "Jack Shephard",
+    "source": "LOST",
+    "category": "choices"
+  },
+  {
+    "text": "The world is cruel, yet it is also very beautiful.",
+    "speaker": "Mikasa Ackerman (translation varies)",
+    "source": "Attack on Titan",
+    "category": "life"
+  },
+  {
+    "text": "Are you watching closely?",
+    "speaker": "Robert Angier",
+    "source": "The Prestige",
+    "category": "attention"
+  },
+  {
+    "text": "You mustn’t be afraid to dream a little bigger, darling.",
+    "speaker": "Eames",
+    "source": "Inception",
+    "category": "ambition"
+  },
+  {
+    "text": "A hero can be anyone.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight Rises",
+    "category": "courage"
+  },
+  {
+    "text": "What’s happened, happened.",
+    "speaker": "Neil",
+    "source": "Tenet",
+    "category": "acceptance"
+  },
+  {
+    "text": "Now I am become Death, the destroyer of worlds.",
+    "speaker": "J. Robert Oppenheimer (quoting the Bhagavad Gita)",
+    "source": "Oppenheimer",
+    "category": "consequence"
+  },
+  {
+    "text": "Of all creatures that breathe and move upon the earth, nothing is bred that is weaker than man.",
+    "speaker": "Homer (translation varies)",
+    "source": "The Odyssey",
+    "category": "human-nature"
+  },
+  {
+    "text": "It doesn’t matter what happened.",
+    "speaker": "Patti Levin",
+    "source": "The Leftovers",
+    "category": "acceptance"
+  },
+  {
+    "text": "No greater purpose. Because “it” is enough.",
+    "speaker": "Kevin Garvey Sr.",
+    "source": "The Leftovers",
+    "category": "meaning"
+  },
+  {
+    "text": "If we can’t live together, we’re going to die alone.",
+    "speaker": "Jack Shephard",
+    "source": "LOST",
+    "category": "human-connection"
+  },
+  {
+    "text": "Don't stop believin'",
+    "speaker": "Journey",
+    "source": "Don't Stop Believin'",
+    "category": "song"
+  },
+  {
+    "text": "Here comes the sun",
+    "speaker": "The Beatles",
+    "source": "Here Comes the Sun",
+    "category": "song"
+  },
+  {
+    "text": "We are the champions",
+    "speaker": "Queen",
+    "source": "We Are the Champions",
+    "category": "song"
+  },
+  {
+    "text": "I will survive",
+    "speaker": "Gloria Gaynor",
+    "source": "I Will Survive",
+    "category": "song"
+  },
+  {
+    "text": "The show must go on",
+    "speaker": "Queen",
+    "source": "The Show Must Go On",
+    "category": "song"
+  },
+  {
+    "text": "It's my life",
+    "speaker": "Bon Jovi",
+    "source": "It's My Life",
+    "category": "song"
+  },
+  {
+    "text": "I won't back down",
+    "speaker": "Tom Petty",
+    "source": "I Won't Back Down",
+    "category": "song"
+  },
+  {
+    "text": "Ain't no mountain high enough",
+    "speaker": "Marvin Gaye & Tammi Terrell",
+    "source": "Ain't No Mountain High Enough",
+    "category": "song"
+  },
+  {
+    "text": "You may say I'm a dreamer",
+    "speaker": "John Lennon",
+    "source": "Imagine",
+    "category": "song"
+  },
+  {
+    "text": "The times they are a-changin'",
+    "speaker": "Bob Dylan",
+    "source": "The Times They Are a-Changin'",
+    "category": "song"
+  },
+  {
+    "text": "This is my fight song",
+    "speaker": "Rachel Platten",
+    "source": "Fight Song",
+    "category": "song"
+  },
+  {
+    "text": "Rise up",
+    "speaker": "Andra Day",
+    "source": "Rise Up",
+    "category": "song"
+  },
+  {
+    "text": "What doesn't kill you makes you stronger",
+    "speaker": "Kelly Clarkson",
+    "source": "Stronger (What Doesn't Kill You)",
+    "category": "song"
+  },
+  {
+    "text": "I can see clearly now",
+    "speaker": "Johnny Nash",
+    "source": "I Can See Clearly Now",
+    "category": "song"
+  },
+  {
+    "text": "I get knocked down",
+    "speaker": "Chumbawamba",
+    "source": "Tubthumping",
+    "category": "song"
+  },
+  {
+    "text": "Don't worry, be happy",
+    "speaker": "Bobby McFerrin",
+    "source": "Don't Worry, Be Happy",
+    "category": "song"
+  },
+  {
+    "text": "Keep your head up",
+    "speaker": "Andy Grammer",
+    "source": "Keep Your Head Up",
+    "category": "song"
+  },
+  {
+    "text": "Feel the rain on your skin",
+    "speaker": "Natasha Bedingfield",
+    "source": "Unwritten",
+    "category": "song"
+  },
+  {
+    "text": "Dream on",
+    "speaker": "Aerosmith",
+    "source": "Dream On",
+    "category": "song"
+  },
+  {
+    "text": "You're gonna hear me roar",
+    "speaker": "Katy Perry",
+    "source": "Roar",
+    "category": "song"
+  },
+  {
+    "text": "Shake it off",
+    "speaker": "Taylor Swift",
+    "source": "Shake It Off",
+    "category": "song"
+  },
+  {
+    "text": "Who wants to live forever",
+    "speaker": "Queen",
+    "source": "Who Wants to Live Forever",
+    "category": "song"
+  },
+  {
+    "text": "Nothing's gonna stop us now",
+    "speaker": "Starship",
+    "source": "Nothing's Gonna Stop Us Now",
+    "category": "song"
+  },
+  {
+    "text": "Walking on sunshine",
+    "speaker": "Katrina and the Waves",
+    "source": "Walking on Sunshine",
+    "category": "song"
+  },
+  {
+    "text": "Let it be",
+    "speaker": "The Beatles",
+    "source": "Let It Be",
+    "category": "song"
+  },
+  {
+    "text": "Don't stop me now",
+    "speaker": "Queen",
+    "source": "Don't Stop Me Now",
+    "category": "song"
+  },
+  {
+    "text": "One day I am gonna grow wings",
+    "speaker": "Radiohead",
+    "source": "Let Down",
+    "category": "song"
+  },
+  {
+    "text": "Fear becomes smaller when you stop treating it as a command.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Power tests the person who holds it more severely than the person who seeks it.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A prophecy can guide a life, but surrendering your judgment to it can destroy one.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Survival asks for adaptation; wisdom asks what survival is costing you.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Desert hardship teaches that every resource carries responsibility.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People can become trapped by the stories others tell about their destiny.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Victory over an enemy means little if it turns you into what you hated.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Leadership is dangerous when people begin worshipping the leader instead of questioning him.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "To understand a world, first learn what it demands from those who live in it.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Revenge can give suffering a direction without giving it an end.",
+    "speaker": "Paul Atreides",
+    "source": "Dune",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Love can remain a force even when distance makes it impossible to touch.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Humanity survives by reaching beyond the limits it once accepted.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Leaving home can be an act of love when staying would abandon the future.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Hope is not proof that things will work; it is the reason to keep trying.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Time can separate people while making every shared moment more precious.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An impossible journey begins when someone refuses to accept that the map is complete.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Knowledge matters most when it helps protect the lives that come after us.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Grief can make the past feel like a place we could return to, but life keeps moving.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Bravery is choosing the future even when the cost is painfully personal.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Do not confuse the limits of your understanding with the limits of reality.",
+    "speaker": "Cooper",
+    "source": "Interstellar",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A symbol can outlive the person who first gave it meaning.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Fear can be used as a weapon, but it can also be faced and understood.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Doing the right thing is hardest when nobody will reward you for it.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Pain does not automatically make someone noble; choices do.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A city is not saved by one hero if its people abandon responsibility.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Sometimes the truth must survive longer than the person who speaks it.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being capable of darkness does not mean you must choose it.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Justice loses its meaning when it becomes indistinguishable from revenge.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Hope can be an act of defiance in a world designed to exhaust it.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Your past may explain you, but it does not have to decide your next action.",
+    "speaker": "Bruce Wayne",
+    "source": "The Dark Knight trilogy",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Discovery can outrun the moral wisdom needed to control it.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An achievement can change the world and still leave its creator uncertain.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Knowledge carries consequences beyond the intentions of the person who discovers it.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "History remembers outcomes, but conscience remembers the choices that produced them.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being brilliant does not make anyone immune to self-deception.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Power becomes terrifying when its makers no longer feel responsible for its use.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Public recognition cannot settle a private moral argument.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Ambition should be measured against the lives it may place at risk.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Once an idea enters the world, its consequences may no longer belong to its creator.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The hardest judgment may be the one a person must make about themselves.",
+    "speaker": "J. Robert Oppenheimer",
+    "source": "Oppenheimer",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A long journey tests not only strength but the reasons a traveller keeps going.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Home becomes meaningful through the people and promises that give it shape.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Survival sometimes depends on patience more than force.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Every victory can carry a cost that only becomes clear later.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Cleverness is useful, but pride can turn it against its owner.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The road changes the traveller even when the destination remains the same.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Temptation often offers comfort now in exchange for everything later.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Endurance is not the absence of longing; it is continuing while longing remains.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A person can win the battle and still have to repair what the battle broke.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Return is not simply reaching a place; it is becoming able to belong there again.",
+    "speaker": "Odysseus",
+    "source": "The Odyssey",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Memory can shape identity, but it can also be edited by fear and desire.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A person who trusts only convenient evidence may become their own deceiver.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Certainty is dangerous when the system producing it is broken.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Revenge can become a routine that hides the absence of a future.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Facts need context, and context needs honesty.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An identity built on one wound may keep reopening it.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Writing something down does not make it true.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The story we tell ourselves can become stronger than the evidence against it.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Without self-questioning, even a careful investigation can become a trap.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Truth is not useful if we choose only the pieces that comfort us.",
+    "speaker": "Leonard Shelby",
+    "source": "Memento",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Great skill is often built from sacrifices the audience never sees.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Obsession can turn a meaningful craft into a prison.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People admire the illusion while overlooking the cost of creating it.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Competition becomes destructive when defeating another person replaces the original purpose.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Every secret asks for a price, even when nobody knows it exists.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Devotion without limits can consume the very life it was meant to enrich.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An extraordinary result may conceal an ordinary amount of pain repeated for years.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Curiosity can inspire greatness, but envy can poison it.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Some choices cannot be undone simply because their consequences were hidden.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being remembered is not the same as having lived well.",
+    "speaker": "Alfred Borden",
+    "source": "The Prestige",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An idea can change a life long before anyone notices it has taken root.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Guilt can make an imagined past feel more real than the present.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Escaping a dream requires questioning the world that feels most familiar.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Control is fragile when the mind is fighting itself.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Letting go can demand more courage than holding on.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An appealing illusion can become a home if reality feels unbearable.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Every plan must account for the human fears inside it.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Regret keeps people looking backward when life is asking them to choose.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Trust is difficult when everyone is hiding a different version of the truth.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The mind can build beautiful prisons from memories.",
+    "speaker": "Cobb",
+    "source": "Inception",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Courage can look like staying at your post while fear is everywhere.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Survival is sometimes a collective achievement made of countless small decisions.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Ordinary people can become extraordinary when they refuse to leave others behind.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Retreat does not erase bravery; sometimes it preserves the chance to fight another day.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Under pressure, discipline can hold together what panic would scatter.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "One safe crossing can matter more than a glorious speech.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "History is shaped by people whose names may never be recorded.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Fear is shared, but responsibility is still personal.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Endurance can mean waiting, helping, and returning when others need you.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A rescue is not less heroic because it is carried out by ordinary hands.",
+    "speaker": "Commander Bolton",
+    "source": "Dunkirk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Understanding may arrive only after you have acted on incomplete knowledge.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Responsibility does not disappear because the consequences are difficult to predict.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Trust sometimes requires acting without receiving the whole explanation.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Time changes perspective, but it does not cancel the weight of a choice.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An uncertain future is still worth protecting.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Plans fail when people mistake complexity for control.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Purpose can keep someone moving when certainty is unavailable.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Every action belongs to a chain of consequences larger than the actor can see.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Do not wait for perfect understanding before doing what must be done.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Commitment is tested when the outcome cannot be guaranteed.",
+    "speaker": "The Protagonist",
+    "source": "Tenet",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Meaning is not always discovered; sometimes it is built through what we choose to do.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Faith and doubt can exist in the same person without either being simple.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A second chance matters only when we take responsibility for what came before.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People are more than the worst thing they have done.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Survival brings strangers together, but trust is what makes them a community.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Trying to control every mystery can keep us from living the life in front of us.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Destiny is a comforting answer when we are afraid to own our choices.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Forgiveness does not erase the past; it changes what the past is allowed to do next.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Belonging can begin with people who have nothing else in common.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Even after losing the map, people can still choose how to treat one another.",
+    "speaker": "John Locke",
+    "source": "LOST",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Grief does not follow a schedule, and healing cannot be demanded on command.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People invent explanations when uncertainty becomes too painful to carry.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Love can survive questions that never receive satisfying answers.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being understood is not the same as being told what to feel.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Some absences remain part of a life without defining every remaining day.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Faith may be less about certainty than about choosing how to continue.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Pain can isolate people, but honest listening can create a small bridge.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Moving forward does not require pretending that nothing happened.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Everyone carries an invisible history that deserves patience.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Meaning can return in ordinary moments long before life feels whole.",
+    "speaker": "Nora Durst",
+    "source": "The Leftovers",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An excuse can become a mask that ambition wears to avoid accountability.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Power reveals desires that a person once pretended not to have.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Small compromises can become a path toward choices once thought unthinkable.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being good at something does not make the thing worth doing.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Pride can disguise itself as providing for others.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Fear of being insignificant can lead a person to destroy what matters.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Control becomes an obsession when someone cannot accept vulnerability.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Success without integrity leaves a debt that achievement cannot repay.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People often recognize the danger in others before admitting it in themselves.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The moment you stop questioning your motives is the moment they begin to own you.",
+    "speaker": "Walter White",
+    "source": "Breaking Bad",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Reinvention is difficult when old habits keep asking to be invited back.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being underestimated can fuel ambition, but it can also distort your sense of worth.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "One clever shortcut can create years of consequences.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Love cannot repair a pattern that someone refuses to confront.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A person may know the rules and still choose to live by loopholes.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Regret becomes useful only when it changes what happens next.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Charm can open doors that honesty would have kept closed.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Doing the right thing once does not erase a lifetime of choices.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Sometimes the hardest truth is that nobody else made the decision for you.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Your name is shaped by what you repeatedly do when nobody is watching.",
+    "speaker": "Jimmy McGill",
+    "source": "Better Call Saul",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Seeing what is broken is only the beginning; change requires participation.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Isolation can feel safe while quietly making fear stronger.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Systems are built by people, which means people can challenge them.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Anger may reveal injustice, but it cannot decide what justice should become.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Identity is more complicated than the roles we perform for others.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Truth can be frightening when the lie has become part of daily life.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Freedom requires more than escaping control; it requires choosing what to build.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People are not problems to be solved; they are lives to be understood.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being aware of manipulation does not make anyone immune to it.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Connection begins when we risk being seen without a disguise.",
+    "speaker": "Elliot Alderson",
+    "source": "Mr. Robot",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Human beings can recognize darkness without surrendering every possibility of goodness.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Philosophy becomes hollow when it is used to avoid caring about real people.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The past leaves evidence in the present, whether we want to examine it or not.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Cynicism can sound intelligent while protecting a person from disappointment.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Looking into evil for too long can change the person doing the looking.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Truth is rarely made simpler by the stories we prefer.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An honest question can be more valuable than a confident answer.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Meaning may be fragile, but fragility does not make it worthless.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Justice requires attention to victims, not just fascination with monsters.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "To understand a life, look beyond the version that person tells about themselves.",
+    "speaker": "Rust Cohle",
+    "source": "True Detective",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being right about a diagnosis does not mean being right about a person.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Intelligence is not a substitute for compassion.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Comforting explanations can be more dangerous than difficult truths.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Every symptom belongs to a human life, not just a puzzle.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Honesty without kindness can become another form of cruelty.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Certainty should be earned through evidence, not confidence.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People hide pain for reasons that logic alone may not reveal.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Admitting uncertainty is part of serious thinking.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A brilliant answer is useless if it ignores the question that matters.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Understanding someone requires more than identifying what is wrong.",
+    "speaker": "Gregory House",
+    "source": "House M.D.",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Ambition can build an empire while leaving the builder unable to rest.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Silence may conceal fear as easily as strength.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Power gained through violence keeps demanding more violence to defend it.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Survival is not the same as peace.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A person can win every negotiation and still lose their closest relationships.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Reputation is a tool, not a measure of character.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The past follows those who refuse to face what they have done.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Control over others cannot repair the parts of yourself you avoid.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Loyalty is tested when doing what is right becomes costly.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Success means little if you have no life left outside the struggle.",
+    "speaker": "Thomas Shelby",
+    "source": "Peaky Blinders",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People can understand their patterns and still struggle to change them.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Family loyalty becomes complicated when love and harm live in the same house.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Denial can protect a person from truth while making the damage grow.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Status cannot guarantee peace of mind.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Every choice shapes the kind of person who must live with its consequences.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Self-knowledge is not transformation unless it changes behavior.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People often demand honesty while hiding from their own motives.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Comfort can keep someone trapped in a life they claim to dislike.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Power may silence disagreement without creating respect.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being familiar with your flaws is not the same as taking responsibility for them.",
+    "speaker": "Tony Soprano",
+    "source": "The Sopranos",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Hope can survive in places designed to make people forget it.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Freedom begins in the mind before circumstances catch up.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Patience is not passivity when every day is part of a larger plan.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Small acts of dignity can resist a system built to erase individuality.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A person should not let confinement become their entire identity.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Friendship can return warmth to a life made cold by injustice.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Do not confuse the walls around you with the limits of your future.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Rebuilding a life takes more than escaping the place that harmed it.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Time can wear down stone, but purpose helps a person endure time.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Even after years of disappointment, a new beginning remains possible.",
+    "speaker": "Andy Dufresne",
+    "source": "The Shawshank Redemption",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Honor is measured by conduct when power offers an easier path.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "An empire can command obedience without earning loyalty.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Grief can become strength when it is guided by responsibility.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Legacy is built through actions that outlast applause.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "True leadership protects people rather than treating them as possessions.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Revenge may motivate a journey, but it cannot be the whole meaning of life.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Courage is not the absence of loss; it is refusing to abandon what matters.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A title can be taken, but character is proved through choices.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Victory is hollow when it destroys the values it was meant to defend.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Remembering those you love can guide how you treat the living.",
+    "speaker": "Maximus",
+    "source": "Gladiator",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Excellence demands effort, but obsession can make the goal consume the person.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Criticism is useful only when it helps someone grow rather than simply suffer.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Ambition needs direction or it becomes a hunger that cannot be satisfied.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being exceptional is not worth every sacrifice someone can imagine demanding.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Practice builds skill through repetition, attention, and honest correction.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Fear may produce performance, but it rarely produces lasting confidence.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Recognition is a poor substitute for knowing why the work matters.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Greatness should not require surrendering your humanity.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Discipline is strongest when it serves a purpose you have chosen.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Never let another person's definition of success become your only measure.",
+    "speaker": "Andrew Neiman",
+    "source": "Whiplash",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A difficult season does not have to become the definition of an entire life.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Protect your ambitions from people who mistake their limits for yours.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Persistence is built from ordinary decisions repeated under extraordinary pressure.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Dignity can survive poverty when a person refuses to surrender their values.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Responsibility sometimes means continuing when nobody is coming to rescue you.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Do not let someone else's fear decide what you are allowed to attempt.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Progress may be invisible for a long time before opportunity appears.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Hope becomes practical when it is paired with effort.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Your circumstances deserve attention, but they do not deserve the final word.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Keep moving toward a life you can respect, even when the route is uncertain.",
+    "speaker": "Chris Gardner",
+    "source": "The Pursuit of Happyness",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Freedom has a cost, and pretending otherwise only makes the choice harder.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Regret cannot change a decision already made; it can teach you how to choose next time.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Strength is shown by protecting others when fear makes retreat tempting.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People rarely understand the weight of a choice until they must make it themselves.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Survival is not a guarantee of happiness, but it leaves room to keep choosing.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Dreams can inspire people, yet responsibility decides what they do with them.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The world can be cruel without making compassion meaningless.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Leadership means carrying the consequences of decisions, not just giving orders.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Do not waste the lives entrusted to you by refusing to act.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Sometimes courage is choosing the least terrible option and accepting its weight.",
+    "speaker": "Levi Ackerman",
+    "source": "Attack on Titan",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Endurance is not pretty; sometimes it is simply refusing to lie down forever.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A wounded person can still choose what kind of future to pursue.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Anger may keep you moving, but it cannot be the only thing guiding you.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Friendship can make survival feel like more than an individual struggle.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Fate is not an excuse to surrender every choice.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Strength without tenderness can become another kind of weakness.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Some battles are won by continuing to live after everything has changed.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Trust is difficult after betrayal, but isolation has its own price.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Do not let suffering convince you that you are incapable of love.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "The past may leave scars, but scars do not have to become instructions.",
+    "speaker": "Guts",
+    "source": "Berserk",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being rejected does not prove that you are unworthy of belonging.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Recognition gained through effort can matter more than praise given easily.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Breaking a cycle of hatred takes more courage than continuing it.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A promise matters when you keep working after the excitement fades.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Loneliness can teach empathy if it does not turn into bitterness.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Your origins do not decide the limits of your future.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Protecting a friend can reveal strength you did not know you had.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Never confuse asking for help with being weak.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Understanding an enemy's pain does not mean excusing their actions.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A dream becomes real through the people and work you commit to.",
+    "speaker": "Naruto Uzumaki",
+    "source": "Naruto",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Freedom means choosing your own direction while respecting the freedom of others.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A dream is worth defending when it gives you a reason to keep sailing.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "True friendship does not demand that everyone become the same.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Strength matters most when it protects someone who cannot protect themselves.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Adventures begin when comfort stops being the only goal.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Never measure a person's worth by the status the world assigns them.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Trust is shown through action when the sea becomes dangerous.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Some treasures cannot be weighed because they are made of memories and bonds.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Being different is not a reason to surrender your place in the world.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A crew becomes family through loyalty tested by hardship.",
+    "speaker": "Monkey D. Luffy",
+    "source": "One Piece",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Doing what is right can become difficult when the consequences are no longer abstract.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  },
+  {
+    "text": "A human life should not be valued according to usefulness or status.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Good intentions do not remove the need to face consequences.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Refusing to see another person's humanity can become the beginning of cruelty.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Conscience matters most when following it costs something.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  },
+  {
+    "text": "People can be shaped by terrible experiences without being reduced to them.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Saving a life is only the beginning of the responsibility that follows.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  },
+  {
+    "text": "Do not let fear decide whose suffering deserves attention.",
+    "speaker": "Dr. Kenzo Tenma",
+    "source": "Monster",
+    "category": "paraphrase"
+  }
+]

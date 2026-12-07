@@ -1,0 +1,54 @@
+Luma AI media import prompt (version 2)
+
+Use the in-app AI Import button and choose Copy AI prompt. The copied prompt is generic and does not expose or list series already stored in Luma. I manually provide each series title, exact six-digit series ID, season episode counts, and watched progress. The AI must use only the entries I provide and must never invent or change a series ID.
+
+JSON structure:
+{
+  "version": 2,
+  "movies": [
+    {
+      "title": "Movie title",
+      "dateIso": "YYYY-MM-DD",
+      "rating": 8.7,
+      "genre": "Drama",
+      "writtenReview": "",
+      "goodThings": "",
+      "badThings": "",
+      "tagsCsv": "",
+      "favouriteMoments": "",
+      "personalNotes": "",
+      "emotionalReaction": ""
+    }
+  ],
+  "series": [
+    {
+      "seriesId": "123456",
+      "title": "Series title",
+      "seasonEpisodesCsv": "22,24,24",
+      "episodes": [
+        {
+          "season": 7,
+          "episode": 10,
+          "dateIso": "YYYY-MM-DD",
+          "rating": 8.7,
+          "writtenReview": "",
+          "goodThings": "",
+          "badThings": "",
+          "tagsCsv": "",
+          "favouriteMoments": "",
+          "personalNotes": "",
+          "emotionalReaction": ""
+        }
+      ]
+    }
+  ]
+}
+
+The example values above describe the JSON schema only. Do not import them unless I explicitly provide them.
+
+Luma creates each episode reference as: six-digit series ID + S + two-digit season + E + two-digit episode.
+Example: 123456S07E10.
+
+If the user says they are currently at S07E10, assume all episodes in normal episode order from S01E01 through S07E10 have been watched unless the user mentions skipped episodes. Do not include later episodes.
+
+Only process the movies and series I explicitly provide. Do not reveal or list any other saved app entries. Do not invent watched titles, series IDs, ratings, dates, or personal reactions. Use 0.0 for watched but unrated items. Convert supplied ratings to a 0..10 scale. Do not duplicate movie titles/date pairs, series IDs, or episode IDs.

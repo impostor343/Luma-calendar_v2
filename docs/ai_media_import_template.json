@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "movies": [
+    {
+      "title": "Example film",
+      "dateIso": "2026-11-30",
+      "rating": 8.7,
+      "genre": "Drama",
+      "writtenReview": "",
+      "goodThings": "",
+      "badThings": "",
+      "tagsCsv": "",
+      "favouriteMoments": "",
+      "personalNotes": "",
+      "emotionalReaction": ""
+    }
+  ],
+  "series": [
+    {
+      "seriesId": "123456",
+      "title": "Example series",
+      "seasonEpisodesCsv": "22,24,24",
+      "episodes": [
+        {
+          "season": 1,
+          "episode": 1,
+          "dateIso": "2026-11-30",
+          "rating": 8.5,
+          "writtenReview": "",
+          "goodThings": "",
+          "badThings": "",
+          "tagsCsv": "",
+          "favouriteMoments": "",
+          "personalNotes": "",
+          "emotionalReaction": ""
+        }
+      ]
+    }
+  ]
+}

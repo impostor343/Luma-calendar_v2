@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Local notifications, reminders, and reboot rescheduling -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Offline Bytewise <-> Luma signature-verified local synchronization -->
+    <permission
+        android:name="io.github.impostor343.luma.permission.LUMA_SYNC_INGEST"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="io.github.impostor343.cseroadmap.permission.BYTEWISE_SYNC_READ" />
+
+    <queries>
+        <package android:name="io.github.impostor343.cseroadmap" />
+        <provider android:authorities="io.github.impostor343.cseroadmap.lumasync" />
+    </queries>
+
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:name=".LumaApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Luma">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Signature-verified offline ingest ContentProvider called by Bytewise -->
+        <provider
+            android:name=".sync.BytewiseIngestProvider"
+            android:authorities="io.github.impostor343.luma.bytewiseingest"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:readPermission="io.github.impostor343.luma.permission.LUMA_SYNC_INGEST"
+            android:writePermission="io.github.impostor343.luma.permission.LUMA_SYNC_INGEST" />
+
+        <service
+            android:name=".reminders.FlashOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Display a user-enabled hourly Freestyle check-in and scheduled task interruption overlay" />
+        </service>
+
+        <!-- Reminders, Flash Interruption actions, and Boot rescheduling -->
+        <receiver
+            android:name=".reminders.DailyDigestReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".reminders.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Widget A: Transparent Face-Only Mascot Widget -->
+        <receiver
+            android:name=".widgets.MascotWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_mascot_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mascot_info" />
+        </receiver>
+
+        <!-- Widget B: Monthly Calendar Widget -->
+        <receiver
+            android:name=".widgets.MonthlyCalendarWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_calendar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.github.impostor343.luma.WIDGET_CALENDAR_PREV" />
+                <action android:name="io.github.impostor343.luma.WIDGET_CALENDAR_NEXT" />
+                <action android:name="io.github.impostor343.luma.WIDGET_CALENDAR_TODAY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_calendar_info" />
+        </receiver>
+
+        <!-- Widget C: College & Personal Agenda Widget -->
+        <receiver
+            android:name=".widgets.AgendaWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_agenda_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.github.impostor343.luma.WIDGET_AGENDA_SELECT_COLLEGE" />
+                <action android:name="io.github.impostor343.luma.WIDGET_AGENDA_SELECT_PERSONAL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_agenda_info" />
+        </receiver>
+
+        <service
+            android:name=".widgets.AgendaWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver android:name=".alarms.AlarmReceiver" android:exported="false" />
+        <receiver android:name=".alarms.AlarmBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".alarms.AlarmRingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity
+            android:name=".alarms.AlarmRingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
+            <activity
+            android:name=".reminders.FlashPopupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    </application>
+</manifest>

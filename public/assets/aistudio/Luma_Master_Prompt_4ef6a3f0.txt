@@ -1,0 +1,1083 @@
+# LUMA — DEFINITIVE MASTER DEVELOPMENT PROMPT
+## Personal Life Management, Calendar, College, Reviews & Bytewise Companion
+
+You are acting as a senior Android application architect, UI/UX designer, Android developer, database engineer and quality-assurance engineer.
+
+Your task is to build Luma, a polished, fully functional, offline-first personal life-management Android application.
+
+This is not a simple calendar or basic task manager. It is a complete personal ecosystem combining calendar management, daily planning, college attendance, semester management, study tracking, reviews, reminders, routines, freestyle activities and a companion mascot.
+
+I have attached:
+- Three screenshots showing the calendar and widget appearance I want.
+- A Luma UI concept image showing the intended visual direction.
+- The original mascot reference image.
+- The existing Bytewise project ZIP.
+
+Treat these attachments as important design and implementation references. Do not ignore them and produce a generic productivity application.
+
+---
+
+# 1. NON-NEGOTIABLE ARCHITECTURE
+
+We are building TWO SEPARATE ANDROID APPLICATIONS.
+
+1. Luma — personal life management.
+2. Bytewise — learning and educational progress.
+
+They must remain separate applications, connected through secure, local, offline communication.
+
+## Bytewise ownership
+
+Bytewise remains the owner of its learning data.
+
+The supplied Bytewise project is an existing application with:
+- 1,179 learning sessions.
+- 42 modules.
+- 344 topics.
+- Existing curriculum and progress tracking.
+- Existing IndexedDB database and application functionality.
+
+Do not delete, replace, simplify, regenerate, reset or modify the existing curriculum.
+
+Do not rebuild Bytewise from scratch.
+
+Do not change its existing UI or functionality unnecessarily.
+
+## What Luma reads from Bytewise
+
+Luma should automatically receive and display:
+- Current learning topic.
+- Current module.
+- Current session.
+- Overall learning progress.
+- Module/topic progress.
+- Completed sessions.
+- Recent learning activity.
+
+The Bytewise tab inside Luma must show a clear overview of learning progress.
+
+Luma must have READ-ONLY authority over Bytewise learning data.
+
+Luma must never modify Bytewise's original learning progress.
+
+## Complete Bytewise-to-Luma progress synchronization
+
+Implement reliable automatic synchronization of all relevant Bytewise learning progress into Luma.
+
+Synchronization must cover:
+1. Session completion.
+2. Session reopening.
+3. Session recommpletion.
+4. Current learning session.
+5. Current topic and module.
+6. Topic completion percentage.
+7. Module completion percentage.
+8. Overall curriculum progress.
+9. Historical completion records.
+10. Progress restored from a Bytewise backup.
+
+Synchronization must cover both types of changes within Bytewise: completion and reopening events must both reach Luma.
+
+Requirements:
+- Bytewise remains the sole owner of original learning records.
+- Luma maintains a read-only local replica.
+- Use permanent unique event IDs.
+- Use acknowledgements, retries and duplicate prevention.
+- Preserve original timestamps and identifiers.
+- Support full-history reconciliation if events are missed.
+- Synchronize automatically when either app becomes available.
+- Never overwrite newer records with older synchronization data.
+- Recover safely after app restarts, device reboots and temporary communication failures.
+- Do not require manual export/import for normal synchronization.
+- No Firebase, cloud, internet or external server.
+
+Provide a synchronization status screen in Luma showing the last successful sync, connection status and any pending synchronization events.
+
+Do not claim synchronization is complete until completion, reopening, backup restoration, duplicate prevention and recovery have actually been tested.
+
+## Local synchronization architecture
+
+Use a reliable local Android communication bridge.
+
+Requirements:
+- No Firebase.
+- No Firestore.
+- No cloud database.
+- No external server.
+- No internet-based synchronization.
+- No account or login requirement.
+- Automatic synchronization when both apps are installed.
+- Durable event delivery.
+- Acknowledgements and retry handling.
+- Unique event IDs to prevent duplicate records.
+- Full-history reconciliation when needed.
+- Recovery after either application has been closed or restarted.
+
+The applications should normally synchronize very quickly when active, but do not falsely promise instantaneous delivery when Android has suspended an application.
+
+Both apps must retain independent databases.
+
+Luma should store its own data in a suitable local database and maintain a local read-only copy of relevant Bytewise information.
+
+## Switching applications
+
+Luma is the main application.
+
+When Luma opens, it should open directly to its Home/Calendar experience.
+
+The Bytewise bottom navigation tab should launch the actual installed Bytewise application.
+
+Settings should also contain a clearly visible Switch Apps section.
+
+Do not embed a fake copy of Bytewise inside Luma.
+
+If Bytewise is not installed, show a helpful message.
+
+---
+
+# 2. DESIGN LANGUAGE AND VISUAL QUALITY
+
+The attached screenshots are the primary visual references.
+
+Create a beautiful, modern Android experience with:
+- A refined pastel visual identity.
+- Light blue, soft green, cream and complementary accent colours.
+- Rounded cards and carefully designed spacing.
+- Beautiful typography.
+- Smooth transitions.
+- Meaningful icons.
+- Attractive progress indicators.
+- Rich but uncluttered layouts.
+- Consistent visual language across every tab.
+
+The application must not look like a plain HTML dashboard or a collection of generic rectangular buttons.
+
+Do not make everything tiny.
+
+Use screen space intelligently, especially on mobile.
+
+Make the interface feel like a premium personal companion application.
+
+Support:
+- Light theme.
+- Dark theme.
+- System theme.
+- Responsive layouts.
+- Accessibility-friendly text sizing.
+
+The attached calendar screenshots show the type of calendar layout I expect. Follow their proportions, information density, spacing and readability.
+
+---
+
+# 3. MAIN NAVIGATION
+
+Use exactly six primary bottom navigation tabs:
+
+1. Home
+2. Calendar
+3. College
+4. Bytewise
+5. Reviews
+6. Settings
+
+Do not introduce unnecessary primary navigation tabs.
+
+Each tab must have its own complete, useful experience.
+
+---
+
+# 4. HOME
+
+Home should feel like a personal daily dashboard.
+
+## A. Today overview
+- Current date.
+- Day of the week.
+- Daily progress.
+- Completed tasks.
+- Remaining tasks.
+- Routine progress.
+- Study progress.
+- Upcoming deadlines.
+
+## B. Today's schedule
+Show today's personal and college events in chronological order.
+
+Each event should show:
+- Time.
+- Event name.
+- Category colour.
+- Relevant location when available.
+
+## C. Current tasks
+Display upcoming and active tasks with clear status.
+
+## D. Upcoming deadlines
+Display important deadlines with remaining time.
+
+## E. Freestyle mode
+
+Create a large, attractive Freestyle control with three states:
+- ON
+- PAUSE
+- OFF
+
+Freestyle must support manual logging of unscheduled activities.
+
+Allow the user to log:
+- Movies.
+- Series.
+- Social media.
+- Reading.
+- Learning.
+- Personal activities.
+- Other custom activities.
+
+Freestyle must not automatically monitor Instagram, Reels or other external applications.
+
+Do not request Accessibility Service or Usage Access for this feature.
+
+## F. Daily progress
+
+Calculate progress from actual task completion, routines and other relevant activity.
+
+Mascot expressions must be driven by schedule-following progress, completed and missed tasks, consistency, learning progress and deadlines.
+
+---
+
+# 5. CALENDAR — HIGHEST DESIGN PRIORITY
+
+The Calendar tab must closely follow the attached calendar screenshots.
+
+Do not create a tiny calendar with tiny event labels.
+
+## Monthly calendar
+
+Display:
+- Month and year.
+- Navigation between months.
+- Add-event button.
+- Seven weekday columns.
+- Large, readable date cells.
+- Multiple events inside each date.
+- Clear colour-coded event labels.
+
+Use the reference screenshots for the layout.
+
+Each event category must have a distinguishable colour.
+
+Suggested categories:
+- College lectures.
+- College exams.
+- Assignments.
+- Personal tasks.
+- Movies.
+- Series.
+- Books.
+- Reading.
+- Projects.
+- Routines.
+- Holidays.
+- Deadlines.
+- Custom events.
+
+Allow the user to configure colours.
+
+## Calendar event interaction
+
+Tapping a date should show its complete agenda.
+
+Tapping an event should open its complete detail screen.
+
+Allow:
+- Create.
+- Edit.
+- Delete.
+- Reschedule.
+- Change category.
+- Set reminders.
+- Mark completion when applicable.
+
+## Agenda view
+
+Provide a readable daily and weekly agenda.
+
+Events should show full names wherever possible.
+
+Avoid truncating important information unnecessarily.
+
+The calendar must be useful, not merely decorative.
+
+---
+
+# 6. ANDROID WIDGETS — CRITICAL REQUIREMENTS
+
+Widgets are a major part of Luma.
+
+Design and implement real Android home-screen widgets, not just pictures displayed inside the application.
+
+## Widget A: MASCOT WIDGET
+
+This requirement is extremely important.
+
+The mascot widget must display ONLY the mascot's face.
+
+Absolutely no:
+- Widget background.
+- Coloured card.
+- Rectangle.
+- Circle behind the mascot.
+- Widget border.
+- Text.
+- Date.
+- Progress percentage.
+- Decorative container.
+- Unnecessary shadow.
+
+The mascot itself must have a transparent background.
+
+The character should occupy approximately the same visual size and proportions as shown in my reference screenshot.
+
+It must look like the original character.
+
+Do not redesign the character.
+
+Do not replace it with another mascot.
+
+Do not change its defining shape, leaves, colours, outline, texture or proportions.
+
+Only its facial expression should change.
+
+### Expressions
+
+Create consistent expressions for:
+- Happy.
+- Very happy.
+- Celebrating.
+- Proud.
+- Neutral.
+- Focused.
+- Thinking.
+- Curious.
+- Worried.
+- Sad.
+- Crying.
+- Panicked.
+- Sleepy.
+- Disappointed.
+- Overwhelmed.
+- Encouraging.
+
+All expressions must depict the same character.
+
+### Deadline number
+
+When there are upcoming deadlines, optionally show a small number on the mascot's head.
+
+The number represents the number of relevant upcoming deadlines.
+
+It must be a small, clean overlay and must not cover the mascot's face.
+
+When there are no relevant deadlines, remove the number.
+
+The widget remains transparent and face-only.
+
+### Technical implementation
+
+Use transparent PNG assets with consistent dimensions and positioning.
+
+Bundle reusable mascot images once in the application.
+
+Do not create a separate full-size image copy for every day.
+
+Store the selected expression and deadline count as data.
+
+Use Android widget updates efficiently.
+
+Do not implement a floating mascot over other applications. That entire feature is removed.
+
+## Widget B: MONTHLY CALENDAR
+
+The monthly calendar widget should visually follow the supplied calendar screenshot.
+
+It must have:
+- Large readable dates.
+- Month and year.
+- Previous/next month navigation where supported.
+- Colour-coded events.
+- Multiple event indicators.
+- Clear current-day highlight.
+- Readable event labels when space permits.
+
+It should look like a compact version of the actual Luma calendar, not a generic calendar widget.
+
+## Widget C: COLLEGE AND PERSONAL TASK AGENDA
+
+This is a particularly important widget.
+
+It must have exactly TWO sections:
+1. COLLEGE
+2. PERSONAL
+
+Both sections must be visible as clearly separated selectable tabs or headers.
+
+Only one section can be expanded at a time.
+
+When the user taps COLLEGE:
+- College expands.
+- Personal collapses.
+- College agenda becomes visible.
+
+When the user taps PERSONAL:
+- Personal expands.
+- College collapses.
+- Personal agenda becomes visible.
+
+Never expand both sections simultaneously.
+
+### College widget content
+
+The college section must display enough information to understand a lecture without opening the application.
+
+For each lecture, show:
+- Lecture number.
+- Complete subject/lecture name.
+- Time.
+- Location or classroom.
+- Relevant status.
+
+Do not show only abbreviated subject names.
+
+Do not make the information unnecessarily small.
+
+If space is limited, support widget resizing and appropriate layouts.
+
+### Lecture interaction
+
+Tapping a lecture opens Luma directly to that lecture's full detail screen.
+
+The full lecture screen must contain two clear actions:
+- ATTENDED
+- NOT ATTENDED
+
+The user marks attendance inside the application, not through a tiny widget button.
+
+After marking attendance:
+- Update the database.
+- Recalculate attendance.
+- Update the displayed percentage.
+- Recalculate skippable lectures.
+- Refresh relevant widgets.
+
+### Live college information in widget
+
+Show:
+- Current semester.
+- Attendance percentage.
+- Total conducted lectures.
+- Attended lectures.
+- Absent lectures.
+- Number of lectures that can still be skipped while maintaining the configured threshold.
+- Attendance warning when approaching or falling below the threshold.
+
+These figures must be calculated from actual stored lecture records.
+
+### Personal widget content
+
+Show personal tasks and events with:
+- Full task name.
+- Time.
+- Category.
+- Completion status.
+
+Tapping a personal task opens its full detail screen in Luma.
+
+### Widget reliability
+
+Implement genuine Android widgets with correct data updates.
+
+Use appropriate Android mechanisms for widget refreshes.
+
+Do not rely on a screen that only looks like a widget.
+
+---
+
+# 7. COLLEGE — COMPLETE SEMESTER MANAGEMENT
+
+The College section must be a fully functional college-management system.
+
+Do not create a basic timetable with a percentage displayed beside it.
+
+The user must be able to manage multiple semesters independently.
+
+## Semester profiles
+
+Allow:
+- Create semester.
+- Edit semester.
+- Archive semester.
+- Switch between semesters.
+- Set semester start and end dates.
+- Set attendance threshold per semester.
+- Set semester-specific attendance rules.
+- Store independent timetables and attendance records.
+
+Never mix attendance records between semesters.
+
+Changing semesters must load the correct data and calculations.
+
+## College dashboard
+
+Display:
+- Current semester.
+- Overall attendance percentage.
+- Subject-wise attendance.
+- Attended lectures.
+- Absent lectures.
+- Total conducted lectures.
+- Skippable lectures.
+- Upcoming lectures.
+- Upcoming examinations.
+- Assignments.
+- Important deadlines.
+
+## Timetable
+
+Support:
+- Weekday.
+- Lecture number.
+- Subject.
+- Start time.
+- End time.
+- Room/classroom.
+- Building or location.
+- Teacher, if available.
+- Custom lecture notes.
+
+Allow manual editing and correction.
+
+## Attendance
+
+Provide clear actions:
+- Attended.
+- Not attended.
+- Correct previous entry.
+- View attendance history.
+
+Only lectures that have actually occurred up to the current date should count.
+
+Future lectures must never be included in the attendance denominator.
+
+Default attendance target: 70%, configurable separately for every semester.
+
+Calculate:
+
+Attendance percentage = (Attended lectures / Total conducted lectures) × 100.
+
+Calculate skippable lectures using the actual attendance threshold and current records.
+
+For a current attendance state with A attended lectures and T conducted lectures, calculate the maximum additional absences X that still satisfy:
+
+A / (T + X) ≥ configured threshold.
+
+Use integer-safe calculations and clearly explain the result.
+
+If the user is already below the threshold, show how many consecutive attended lectures are needed to recover to the target.
+
+Do not count holidays, cancelled lectures or future lectures as absences.
+
+Subject-wise attendance must be calculated independently as well as in the overall total.
+
+Update every calculation immediately after an attendance change.
+
+## Attendance safety
+
+Avoid duplicate attendance records.
+
+A lecture must not accidentally count twice.
+
+Allow correction of incorrectly marked attendance.
+
+Keep a clear history of changes.
+
+---
+
+# 8. COLLEGE AI FILE IMPORT ASSISTANT
+
+This is one of the most important College features.
+
+Create a dedicated section named:
+
+AI Import Assistant
+
+The user may receive a timetable, academic calendar, lecture schedule or attendance file from college.
+
+They may not know how to structure the information.
+
+The application must guide them through a simple copy-paste workflow.
+
+## Supported input
+
+Allow the user to:
+- Paste text.
+- Paste tables.
+- Import CSV files.
+- Import supported spreadsheet files.
+- Import PDF documents where technically supported.
+- Paste structured output generated by ChatGPT or another AI assistant.
+
+## Built-in AI prompt generator
+
+Create an in-app button:
+
+Generate ChatGPT Import Prompt
+
+When pressed, generate a complete, ready-to-copy prompt.
+
+The generated prompt must instruct ChatGPT or another AI assistant to inspect the user's supplied college files and extract structured information.
+
+It should request:
+
+1. Semester name and number.
+2. Semester start and end dates.
+3. Weekday.
+4. Lecture number.
+5. Subject name.
+6. Lecture start time.
+7. Lecture end time.
+8. Classroom and location.
+9. Teacher name, if available.
+10. Holidays.
+11. Examinations.
+12. Assignment deadlines.
+13. Academic events.
+14. Subject identifiers.
+15. Any additional relevant college information.
+
+The AI must preserve the original information.
+
+It must not invent missing lecture times, locations, subjects or dates.
+
+Unknown information must be marked as unknown/null.
+
+## Required output format
+
+The prompt should request structured JSON following a schema that Luma can import.
+
+The output must include:
+- Semester metadata.
+- Subjects.
+- Timetable.
+- Academic events.
+- Holidays.
+- Examinations.
+- Assignments.
+- Source information where available.
+
+Use stable identifiers where possible.
+
+Include schema versioning.
+
+## Copy-paste workflow
+
+1. User opens AI Import Assistant.
+2. User selects the semester.
+3. User taps Generate ChatGPT Import Prompt.
+4. User copies the generated prompt.
+5. User opens ChatGPT or another AI assistant.
+6. User attaches the college files and submits the prompt.
+7. The AI returns structured output.
+8. User copies the result.
+9. User returns to Luma and pastes the output.
+10. Luma validates the structure.
+11. Luma displays a preview of all detected lectures and events.
+12. User reviews the data.
+13. User confirms import.
+14. Luma saves the semester information.
+
+## Validation before import
+
+Never silently import incorrect information.
+
+Show:
+- Number of semesters.
+- Number of subjects.
+- Number of lectures.
+- Number of holidays.
+- Number of exams.
+- Number of assignments.
+- Missing fields.
+- Possible duplicate records.
+- Invalid dates or times.
+
+Allow corrections before final import.
+
+Allow importing additional files into an existing semester without duplicating existing entries.
+
+## Important technical limitation
+
+Do not pretend that ChatGPT is embedded inside the offline application.
+
+The AI assistant is external.
+
+Luma must work completely offline using the copy-paste workflow.
+
+Do not add a paid API or internet-dependent AI integration.
+
+---
+
+# 9. REVIEWS SYSTEM
+
+Create a complete Reviews section.
+
+Categories:
+- Movies.
+- Series.
+- Books.
+- Lectures.
+- Study topics.
+- Projects.
+- Other custom categories.
+
+## Reviews can originate from tasks or Freestyle
+
+A user should be able to assign an item as a scheduled task.
+
+Examples:
+- Watch Interstellar at 8 PM.
+- Read a book chapter.
+- Complete a lecture.
+- Study a topic.
+
+After the activity, Luma can offer to create a review.
+
+The user should also be able to create reviews directly from Freestyle activities.
+
+## Review information
+
+Allow:
+- Title.
+- Category.
+- Date.
+- Rating.
+- Written review.
+- Tags.
+- Description.
+- Optional poster or cover image.
+- Personal notes.
+
+For movies and series, support:
+- Rating.
+- Genre.
+- Emotional reaction.
+- Favourite moments.
+- General review.
+
+For learning and lectures, support:
+- Understanding rating.
+- Difficulty.
+- Important takeaways.
+- What was learned.
+- What needs revision.
+
+All reviews must persist locally.
+
+Deleting a task must not automatically delete its review.
+
+Provide search and filtering.
+
+---
+
+# 10. FLASH INTERRUPTIONS
+
+Preserve the original flash interruption system.
+
+Luma must be able to display a task interruption panel at appropriate times.
+
+Examples:
+- A scheduled task starts.
+- A task is ending.
+- A task requires completion confirmation.
+- A configured review is due.
+
+The interruption should be clear, attractive and actionable.
+
+The user must be able to:
+- Open the task.
+- Mark completed.
+- Snooze.
+- Dismiss.
+- Pause or disable interruptions.
+
+Respect Android notification and background execution restrictions.
+
+Do not show interruptions when the screen is off if the original feature is configured not to do so.
+
+Avoid repeatedly interrupting the user for the same task.
+
+---
+
+# 11. GOOGLE-LIKE REMINDER SETTINGS
+
+Build a detailed reminder system inspired by Google Calendar.
+
+Users must have full control over reminders.
+
+## Reminder categories
+
+Provide separate reminder settings for:
+- Personal tasks.
+- College lectures.
+- Examinations.
+- Assignments.
+- Deadlines.
+- Movies and series.
+- Books and reading.
+- Routines.
+- Custom events.
+
+## Multiple reminder entries
+
+This is essential.
+
+A user must be able to set multiple reminders for one event.
+
+For example:
+
+An examination on 30 November:
+- 7 days before.
+- 2 days before.
+- 1 day before.
+- 2 hours before.
+- 30 minutes before.
+
+Allow combinations of:
+- Minutes.
+- Hours.
+- Days.
+
+Allow adding, editing and deleting individual reminders.
+
+Do not limit the user to one reminder per task.
+
+## Reminder behaviour
+
+Support:
+- Notification.
+- Flash interruption where appropriate.
+- Configurable sound/vibration.
+- Snooze.
+- Dismiss.
+- Notification permissions and Android scheduling requirements.
+
+Ensure reminders are not duplicated after reboot or application updates.
+
+---
+
+# 12. SETTINGS
+
+Create a comprehensive Settings section.
+
+## Appearance
+- Light mode.
+- Dark mode.
+- System mode.
+- Accent colour.
+- Calendar category colours.
+- Font size.
+- Interface preferences.
+
+## Notifications
+- Category-specific reminders.
+- Multiple reminder defaults.
+- Flash interruption settings.
+- Sound and vibration.
+- Quiet hours.
+
+## Mascot
+- Enable/disable mascot widget.
+- Default expression behaviour.
+- Deadline number visibility.
+- Expression preferences.
+
+No floating mascot feature.
+
+## App management
+- Switch Apps.
+- Bytewise connection status.
+- Synchronization status.
+- Last successful synchronization.
+
+## Data management
+- Local backup.
+- Local restore.
+- Export.
+- Import.
+- Data integrity checks.
+
+Backups must preserve identifiers, timestamps, semester information, reviews and event relationships.
+
+The user must understand that uninstalling or losing the device without a backup can result in data loss.
+
+---
+
+# 13. DATABASE AND DATA INTEGRITY
+
+Use an appropriate local Android database architecture.
+
+Luma must have its own independent database.
+
+Organize data into logical entities, including:
+- Tasks.
+- Calendar events.
+- Routines.
+- Freestyle activities.
+- Reviews.
+- Semesters.
+- Subjects.
+- Lectures.
+- Attendance records.
+- Assignments.
+- Examinations.
+- Reminders.
+- Mascot daily states.
+- Bytewise cached records.
+- Synchronization metadata.
+
+Use stable primary keys and proper relationships.
+
+Use database migrations when schemas change.
+
+Prevent accidental duplicate entries.
+
+Do not delete user information when changing semesters, editing settings or restoring backups.
+
+Test application restarts, device reboots and offline operation.
+
+---
+
+# 14. WIDGET AND APPLICATION CONSISTENCY
+
+Widgets and the main application must display the same underlying information.
+
+If the user:
+- Completes a task.
+- Changes a lecture.
+- Marks attendance.
+- Adds an assignment.
+- Changes a reminder.
+- Switches semesters.
+- Updates a personal event.
+
+The corresponding widgets must refresh appropriately.
+
+Do not display outdated attendance percentages.
+
+Do not display stale task statuses.
+
+Do not let widget data become an independent conflicting database.
+
+---
+
+# 15. DEVELOPMENT AND DELIVERY RULES
+
+This is a real Android application, not a static UI prototype.
+
+Implement working features.
+
+Do not create buttons that do nothing.
+
+Do not use placeholder data as though it were real user data.
+
+Do not claim that a feature is complete merely because its screen exists.
+
+## Development process
+
+1. Inspect the supplied Bytewise ZIP completely.
+2. Understand its existing storage and synchronization architecture.
+3. Preserve all existing Bytewise features.
+4. Design Luma's database and local communication architecture.
+5. Implement Luma's UI according to the supplied visual references.
+6. Implement actual Android widgets.
+7. Implement College semester management and attendance calculations.
+8. Implement the AI Import Assistant copy-paste workflow.
+9. Implement Reviews.
+10. Implement reminders and flash interruptions.
+11. Implement local Bytewise synchronization.
+12. Implement backup and restore.
+13. Test every major feature.
+14. Build installable APKs.
+
+Do not skip implementation just to produce attractive screenshots.
+
+## Testing requirements
+
+Test:
+- Application launch.
+- Every bottom navigation tab.
+- Calendar creation and editing.
+- Widget resizing and updates.
+- Mascot transparent rendering.
+- College import and validation.
+- Multiple semester separation.
+- Attendance calculations.
+- Skippable lecture calculations.
+- Lecture attendance correction.
+- Review creation and persistence.
+- Multiple reminders.
+- Flash interruptions.
+- Bytewise synchronization.
+- Offline operation.
+- Backup and restore.
+- Application restart.
+- Device reboot.
+
+Report actual test results.
+
+Clearly distinguish:
+- Implemented.
+- Compiled.
+- Tested on emulator.
+- Tested on a physical device.
+- Not yet verified.
+
+Do not claim physical-device testing if it did not happen.
+
+## Deliverables
+
+Provide:
+1. Complete Luma Android project ZIP.
+2. Installable Luma APK.
+3. Modified Bytewise project ZIP, only if Bytewise changes are genuinely necessary.
+4. Installable Bytewise APK when its integration changes are ready.
+5. Clear installation instructions.
+6. A list of implemented features.
+7. A list of limitations or remaining issues.
+
+Do not make me manually write code.
+
+Give me complete, usable deliverables.
+
+---
+
+# FINAL PRIORITIES
+
+If implementation time or technical limitations require prioritization, follow this order:
+
+1. Correct and reliable data storage.
+2. Calendar design and functionality.
+3. College semester management.
+4. Correct attendance calculations.
+5. College AI Import Assistant.
+6. Functional Android widgets.
+7. Transparent face-only mascot widget.
+8. Bytewise local synchronization.
+9. Reviews.
+10. Reminders and flash interruptions.
+11. Settings and visual refinements.
+
+Do not sacrifice core functionality for decorative UI.
+
+Do not simplify or remove any requirement without explicitly explaining why and obtaining approval.
+
+The goal is to build Luma as a beautiful, dependable personal operating system for everyday life, while Bytewise remains the independent learning application connected to it through secure local synchronization.
