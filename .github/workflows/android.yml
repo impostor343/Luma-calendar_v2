@@ -1,3 +1,4 @@
+
 name: Build Luma Android APK
 
 on:
@@ -13,6 +14,9 @@ on:
           - both
           - debug
           - release
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -78,14 +82,14 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          # 2. Optional shared release keystore (for matching Bytewise signature in offline IPC sync)
+          # 2. Optional shared release keystore
           if [ -n "${SHARED_RELEASE_KEYSTORE_B64:-}" ]; then
             RELEASE_KS="${RUNNER_TEMP}/shared-release.keystore"
             echo "Decoding shared release keystore to ${RELEASE_KS}..."
             printf '%s' "$SHARED_RELEASE_KEYSTORE_B64" | tr -d '\n\r ' | base64 --decode > "${RELEASE_KS}"
 
             if [ -z "${SHARED_RELEASE_KEYSTORE_PASSWORD:-}" ] || [ -z "${SHARED_RELEASE_KEY_ALIAS:-}" ] || [ -z "${SHARED_RELEASE_KEY_PASSWORD:-}" ]; then
-              echo "::error::SHARED_RELEASE_KEYSTORE_B64 is set, but one or more of SHARED_RELEASE_KEYSTORE_PASSWORD, SHARED_RELEASE_KEY_ALIAS, or SHARED_RELEASE_KEY_PASSWORD is missing."
+              echo "::error::SHARED_RELEASE_KEYSTORE_B64 is set, but one or more signing secrets are missing."
               exit 1
             fi
 
@@ -105,12 +109,44 @@ jobs:
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build Debug APK
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_type == 'both' || inputs.build_type == 'debug' }}
+        if: ${{ inputs.build_type == 'both' || inputs.build_type == 'debug' }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Build Release APK
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_type == 'both' || inputs.build_type == 'release' }}
+        if: ${{ inputs.build_type == 'both' || inputs.build_type == 'release' }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      # Publish the debug APK to GitHub Releases
+      - name: Publish Debug APK to GitHub Releases
+        if: ${{ inputs.build_type == 'both' || inputs.build_type == 'debug' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: luma-build-${{ github.run_number }}
+          name: Luma Build ${{ github.run_number }}
+          body: |
+            Automated Luma Android APK build.
+
+            Build type: ${{ inputs.build_type }}
+            Workflow run: ${{ github.run_number }}
+          draft: false
+          prerelease: true
+          files: app/build/outputs/apk/debug/app-debug.apk
+
+      # Publish the release APK to the same GitHub Release
+      - name: Publish Release APK to GitHub Releases
+        if: ${{ inputs.build_type == 'both' || inputs.build_type == 'release' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: luma-build-${{ github.run_number }}
+          name: Luma Build ${{ github.run_number }}
+          body: |
+            Automated Luma Android APK build.
+
+            Build type: ${{ inputs.build_type }}
+            Workflow run: ${{ github.run_number }}
+          draft: false
+          prerelease: true
+          files: app/build/outputs/apk/release/app-release.apk
 
       - name: Print APK signing certificate SHA-256
         shell: bash
@@ -127,7 +163,7 @@ jobs:
           done
 
       - name: Upload Debug APK
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_type == 'both' || inputs.build_type == 'debug' }}
+        if: ${{ inputs.build_type == 'both' || inputs.build_type == 'debug' }}
         uses: actions/upload-artifact@v4
         with:
           name: luma-debug-apk
@@ -135,10 +171,9 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Release APK
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_type == 'both' || inputs.build_type == 'release' }}
+        if: ${{ inputs.build_type == 'both' || inputs.build_type == 'release' }}
         uses: actions/upload-artifact@v4
         with:
           name: luma-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          
