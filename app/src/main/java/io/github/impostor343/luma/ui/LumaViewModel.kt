@@ -980,6 +980,8 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { repo.prefs.setThemeMode(mode) }
     fun setAccentPreset(preset: AccentPreset) = viewModelScope.launch { repo.prefs.setAccentPreset(preset) }
     fun setFontScalePreset(preset: FontScalePreset) = viewModelScope.launch { repo.prefs.setFontScalePreset(preset) }
+    fun setFontScaleMultiplier(multiplier: Float) = viewModelScope.launch { repo.prefs.setFontScaleMultiplier(multiplier) }
+    fun setAutoFontScaling(enabled: Boolean) = viewModelScope.launch { repo.prefs.setAutoFontScaling(enabled) }
     fun setFontStyle(preset: FontStylePreset) = viewModelScope.launch { repo.prefs.setFontStylePreset(preset) }
     fun setColorMix(preset: ColorMixPreset) = viewModelScope.launch { repo.prefs.setColorMixPreset(preset) }
     fun setReducedMotionOverride(enabled: Boolean) = viewModelScope.launch { repo.prefs.setReducedMotionOverride(enabled) }

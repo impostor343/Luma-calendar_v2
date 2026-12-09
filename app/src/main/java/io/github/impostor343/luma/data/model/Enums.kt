@@ -235,7 +235,11 @@ enum class ColorMixPreset(val label: String, val colors: List<String>) {
 }
 
 enum class FontScalePreset(val label: String, val scale: Float) {
+    EXTRA_SMALL("XS", 0.84f),
     SMALL("Small", 0.92f),
-    MEDIUM("Medium", 1.0f),
-    LARGE("Large", 1.12f)
+    MEDIUM("Default", 1.00f),
+    COMFORT("Comfort", 1.08f),
+    LARGE("Large", 1.16f),
+    EXTRA_LARGE("XL", 1.26f),
+    JUMBO("Jumbo", 1.38f)
 }

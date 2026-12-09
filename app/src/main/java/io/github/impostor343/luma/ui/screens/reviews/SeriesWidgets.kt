@@ -1,16 +1,20 @@
 package io.github.impostor343.luma.ui.screens.reviews
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -374,14 +378,25 @@ fun EditSeriesDialog(
     )
 }
 
-/** Pick a series, then a season and episode. Writes the title and an "S2E5"-style reference. */
+/**
+ * Searchable Series, Season, and Episode picker for ReviewEditorDialog.
+ * - Search filters series by full title, short cover text, genre, or ID.
+ * - Completed whole seasons & reviewed episode numbers show a green background.
+ * - Ongoing (partially reviewed) seasons show a purple background.
+ */
 @Composable
 fun SeriesEpisodePicker(
     series: List<SeriesEntity>,
+    reviews: List<ReviewEntity> = emptyList(),
     currentTitle: String,
     episodeRef: String,
     onPick: (String, String) -> Unit
 ) {
+    val ext = LocalLumaColors.current
+    val greenBg = Color(0xFF16A34A)
+    val purpleBg = Color(0xFF7C3AED)
+
+    var searchQuery by remember { mutableStateOf("") }
     var chosenId by remember(series, episodeRef, currentTitle) {
         mutableStateOf(
             series.firstOrNull { episodeRef.startsWith(it.id) }?.id
@@ -398,47 +413,173 @@ fun SeriesEpisodePicker(
     val chosen = series.firstOrNull { it.id == chosenId }
     val counts = chosen?.let { seasonCounts(it.seasonEpisodesCsv) }.orEmpty()
 
-    Text("Series", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(series) { s ->
-            LumaFilterPill(
-                label = s.coverText.ifBlank { initialsOf(s.title) },
-                selected = chosenId == s.id,
-                onClick = {
-                    chosenId = s.id
-                    season = 0
-                    onPick(s.title, "")
-                }
-            )
+    val filteredSeries = remember(series, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isBlank()) series
+        else series.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.coverText.contains(q, ignoreCase = true) ||
+                it.genre.contains(q, ignoreCase = true) ||
+                it.id.contains(q, ignoreCase = true)
         }
     }
-    if (chosen != null) {
-        Text("Season", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+
+    Text("Series", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = { searchQuery = it },
+        placeholder = { Text("Search series by name...") },
+        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        trailingIcon = {
+            if (searchQuery.isNotEmpty()) {
+                IconButton(onClick = { searchQuery = "" }) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear series search", modifier = Modifier.size(16.dp))
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("review_series_picker_search")
+    )
+
+    if (filteredSeries.isEmpty()) {
+        Text(
+            text = "No series matching \"$searchQuery\"",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    } else {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(counts.indices.toList()) { i ->
+            items(filteredSeries, key = { it.id }) { s ->
+                val isSelected = chosenId == s.id
                 LumaFilterPill(
-                    label = "S${i + 1}",
-                    selected = season == i + 1,
+                    label = s.title,
+                    selected = isSelected,
                     onClick = {
-                        val sNum = i + 1
-                        season = sNum
-                        val defaultRef = "${chosen.id}S${sNum.toString().padStart(2, '0')}E01"
-                        onPick(chosen.title, defaultRef)
+                        chosenId = s.id
+                        season = 0
+                        onPick(s.title, "")
                     }
                 )
+            }
+        }
+    }
+
+    if (chosen != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Season", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(greenBg))
+                    Text("Done", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(purpleBg))
+                    Text("Ongoing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(counts.indices.toList()) { i ->
+                val sNum = i + 1
+                val epTotal = counts[i]
+                val ratedCount = (1..epTotal).count { ep ->
+                    episodeRatingFor(reviews, chosen.title, sNum, ep, chosen.id) != null
+                }
+                val isCompleted = epTotal > 0 && ratedCount >= epTotal
+                val isOngoing = ratedCount in 1 until epTotal
+                val isSelected = season == sNum
+
+                val bgColor = when {
+                    isCompleted -> greenBg
+                    isOngoing -> purpleBg
+                    isSelected -> MaterialTheme.colorScheme.primary
+                    else -> ext.stoneButtonBg
+                }
+                val textColor = when {
+                    isCompleted || isOngoing -> Color.White
+                    isSelected -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+                val border = if (isSelected) {
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
+                } else {
+                    BorderStroke(0.8.dp, bgColor.copy(alpha = 0.6f))
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = bgColor,
+                    border = border,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            season = sNum
+                            val defaultRef = "${chosen.id}S${sNum.toString().padStart(2, '0')}E01"
+                            onPick(chosen.title, defaultRef)
+                        }
+                ) {
+                    Text(
+                        text = "S$sNum",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
         if (season in 1..counts.size) {
             Text("Episode", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items((1..counts[season - 1]).toList()) { ep ->
-                    LumaFilterPill(
-                        label = "E$ep",
-                        selected = refWithoutId == "S${season.toString().padStart(2, '0')}E${ep.toString().padStart(2, '0')}" || refWithoutId == "S${season}E$ep",
-                        onClick = {
-                            onPick(chosen.title, "${chosen.id}S${season.toString().padStart(2, '0')}E${ep.toString().padStart(2, '0')}")
-                        }
-                    )
+                    val isSelected = refWithoutId == "S${season.toString().padStart(2, '0')}E${ep.toString().padStart(2, '0')}" ||
+                        refWithoutId == "S${season}E$ep"
+                    val isReviewed = episodeRatingFor(reviews, chosen.title, season, ep, chosen.id) != null
+
+                    val bgColor = when {
+                        isReviewed -> greenBg
+                        isSelected -> MaterialTheme.colorScheme.primary
+                        else -> ext.stoneButtonBg
+                    }
+                    val textColor = when {
+                        isReviewed -> Color.White
+                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
+                    val border = if (isSelected) {
+                        BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
+                    } else {
+                        BorderStroke(0.8.dp, bgColor.copy(alpha = 0.6f))
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = bgColor,
+                        border = border,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onPick(chosen.title, "${chosen.id}S${season.toString().padStart(2, '0')}E${ep.toString().padStart(2, '0')}")
+                            }
+                    ) {
+                        Text(
+                            text = "E$ep",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         }

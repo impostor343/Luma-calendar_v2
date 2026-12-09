@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -163,6 +164,8 @@ fun SeriesDetailScreen(
             val epCount = counts[i]
             val rating = seasonRatingFor(reviews, series.title, season, epCount, series.id)
             val ratedEps = (1..epCount).count { episodeRatingFor(reviews, series.title, season, it, series.id) != null }
+            val isCompletedSeason = epCount > 0 && ratedEps >= epCount
+            val isOngoingSeason = ratedEps in 1 until epCount
             val isOpen = season in expanded
             val chevronAngle by animateFloatAsState(
                 targetValue = if (isOpen) 180f else 0f,
@@ -170,23 +173,89 @@ fun SeriesDetailScreen(
                 label = "season_chevron"
             )
 
+            val seasonGreen = Color(0xFF16A34A)
+            val seasonPurple = Color(0xFF7C3AED)
+            val seasonBadgeBg = when {
+                isCompletedSeason -> seasonGreen
+                isOngoingSeason -> seasonPurple
+                else -> ext.stoneButtonBg
+            }
+            val seasonBadgeText = if (isCompletedSeason || isOngoingSeason) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+            val seasonCardTint = when {
+                isCompletedSeason -> seasonGreen.copy(alpha = if (ext.isDark) 0.14f else 0.08f)
+                isOngoingSeason -> seasonPurple.copy(alpha = if (ext.isDark) 0.16f else 0.08f)
+                else -> ext.cardBg
+            }
+            val seasonBorderTint = when {
+                isCompletedSeason -> seasonGreen.copy(alpha = 0.45f)
+                isOngoingSeason -> seasonPurple.copy(alpha = 0.45f)
+                else -> ext.cardBorder
+            }
+
             LumaCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(18.dp))
                     .clickable { expanded = if (isOpen) expanded - season else expanded + season }
                     .testTag("season_$season"),
+                containerColor = seasonCardTint,
+                borderColor = seasonBorderTint,
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = seasonBadgeBg
+                    ) {
                         Text(
-                            "Season $season",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = "S$season",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = seasonBadgeText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "Season $season",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (isCompletedSeason) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = seasonGreen
+                                ) {
+                                    Text(
+                                        text = "Completed",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            } else if (isOngoingSeason) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = seasonPurple
+                                ) {
+                                    Text(
+                                        text = "Ongoing",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             "$epCount episodes • $ratedEps rated",
                             style = MaterialTheme.typography.bodySmall,
@@ -201,7 +270,12 @@ fun SeriesDetailScreen(
                             rating?.let { "%.1f / 10".format(it) } ?: "—",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (rating != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = when {
+                                isCompletedSeason -> seasonGreen
+                                isOngoingSeason -> seasonPurple
+                                rating != null -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                         Icon(
                             Icons.Rounded.KeyboardArrowDown,
@@ -217,6 +291,7 @@ fun SeriesDetailScreen(
                         LumaDivider()
                         (1..epCount).forEach { ep ->
                             val r = episodeRatingFor(reviews, series.title, season, ep, series.id)
+                            val isReviewed = r != null
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -224,23 +299,36 @@ fun SeriesDetailScreen(
                                     .clickable { onRateEpisode(season, ep) }
                                     .padding(vertical = 8.dp, horizontal = 4.dp)
                                     .testTag("episode_S${season}E$ep"),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isReviewed) seasonGreen else ext.stoneButtonBg
+                                ) {
+                                    Text(
+                                        text = "E$ep",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isReviewed) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                                 Text(
                                     "Episode $ep",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = if (isReviewed) FontWeight.SemiBold else FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (r != null) ext.heroSageBg else ext.stoneButtonBg
+                                    color = if (isReviewed) seasonGreen.copy(alpha = 0.16f) else ext.stoneButtonBg
                                 ) {
                                     Text(
                                         r?.let { "%.1f / 10".format(it) } ?: "Rate",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (r != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isReviewed) seasonGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -28,6 +29,8 @@ data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentPreset: AccentPreset = AccentPreset.EUCALYPTUS,
     val fontScalePreset: FontScalePreset = FontScalePreset.MEDIUM,
+    val fontScaleMultiplier: Float = 1.0f,
+    val autoFontScaling: Boolean = true,
     val fontStylePreset: FontStylePreset = FontStylePreset.LUMA,
     val colorMixPreset: ColorMixPreset = ColorMixPreset.NONE,
     val reducedMotionOverride: Boolean = false,
@@ -120,10 +123,15 @@ class LumaPreferences(private val context: Context) {
             if (raw.isNullOrBlank()) emptyMap() else json.decodeFromString<Map<String, String>>(raw)
         }.getOrDefault(emptyMap())
 
+        val resolvedFontPreset = FontScalePreset.entries.firstOrNull { it.name == p[KEY_FONT_SCALE] } ?: FontScalePreset.MEDIUM
+        val resolvedFontMultiplier = (p[KEY_FONT_SCALE_MULTIPLIER] ?: resolvedFontPreset.scale).coerceIn(0.75f, 1.50f)
+
         UserSettings(
             themeMode = ThemeMode.entries.firstOrNull { it.name == p[KEY_THEME_MODE] } ?: ThemeMode.SYSTEM,
             accentPreset = AccentPreset.fromNameOrDefault(p[KEY_ACCENT]),
-            fontScalePreset = FontScalePreset.entries.firstOrNull { it.name == p[KEY_FONT_SCALE] } ?: FontScalePreset.MEDIUM,
+            fontScalePreset = resolvedFontPreset,
+            fontScaleMultiplier = resolvedFontMultiplier,
+            autoFontScaling = p[KEY_AUTO_FONT_SCALING] ?: true,
             fontStylePreset = FontStylePreset.entries.firstOrNull { it.name == p[KEY_FONT_STYLE] } ?: FontStylePreset.LUMA,
             colorMixPreset = ColorMixPreset.entries.firstOrNull { it.name == p[KEY_COLOR_MIX] } ?: ColorMixPreset.NONE,
             reducedMotionOverride = p[KEY_REDUCED_MOTION] ?: false,
@@ -195,7 +203,23 @@ class LumaPreferences(private val context: Context) {
     }
 
     suspend fun setFontScalePreset(preset: FontScalePreset) {
-        context.lumaDataStore.edit { it[KEY_FONT_SCALE] = preset.name }
+        context.lumaDataStore.edit {
+            it[KEY_FONT_SCALE] = preset.name
+            it[KEY_FONT_SCALE_MULTIPLIER] = preset.scale
+        }
+    }
+
+    suspend fun setFontScaleMultiplier(multiplier: Float) {
+        val clamped = multiplier.coerceIn(0.75f, 1.50f)
+        val nearest = FontScalePreset.entries.minByOrNull { kotlin.math.abs(it.scale - clamped) } ?: FontScalePreset.MEDIUM
+        context.lumaDataStore.edit {
+            it[KEY_FONT_SCALE_MULTIPLIER] = clamped
+            it[KEY_FONT_SCALE] = nearest.name
+        }
+    }
+
+    suspend fun setAutoFontScaling(enabled: Boolean) {
+        context.lumaDataStore.edit { it[KEY_AUTO_FONT_SCALING] = enabled }
     }
 
     suspend fun setFontStylePreset(preset: FontStylePreset) {
@@ -571,6 +595,8 @@ class LumaPreferences(private val context: Context) {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_ACCENT = stringPreferencesKey("accent_preset")
         private val KEY_FONT_SCALE = stringPreferencesKey("font_scale")
+        private val KEY_FONT_SCALE_MULTIPLIER = floatPreferencesKey("font_scale_multiplier")
+        private val KEY_AUTO_FONT_SCALING = booleanPreferencesKey("auto_font_scaling")
         private val KEY_FONT_STYLE = stringPreferencesKey("font_style")
         private val KEY_COLOR_MIX = stringPreferencesKey("color_mix")
         private val KEY_REDUCED_MOTION = booleanPreferencesKey("reduced_motion_override")

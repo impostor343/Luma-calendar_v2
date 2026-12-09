@@ -189,6 +189,8 @@ internal fun AppearanceSubScreen(
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetAccent: (AccentPreset) -> Unit,
     onSetFontScale: (FontScalePreset) -> Unit,
+    onSetFontScaleMultiplier: (Float) -> Unit,
+    onSetAutoFontScaling: (Boolean) -> Unit,
     onSetFontStyle: (FontStylePreset) -> Unit,
     onSetColorMix: (ColorMixPreset) -> Unit,
     onSetReducedMotion: (Boolean) -> Unit
@@ -297,16 +299,105 @@ internal fun AppearanceSubScreen(
                 SettingsSectionHeading(icon = Icons.Rounded.TextFields, title = "Typography & Motion")
                 Spacer(Modifier.height(14.dp))
 
-                Text("Font Size", style = MaterialTheme.typography.labelLarge)
+                val pct = (settings.fontScaleMultiplier * 100f).toInt()
+
+                // Live Typography Preview Box
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = ext.cardSoftBg,
+                    border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "LIVE TEXT PREVIEW",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            text = "Today's Focus & Notes",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Clear, comfortable typography across Calendar, Diary, Reviews, and College.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                SettingsSwitchRow(
+                    title = "Automatic Scaling",
+                    subtitle = "Automatically adapts to screen size and Android system font scale; turn off for fixed Luma scaling only",
+                    checked = settings.autoFontScaling,
+                    onCheckedChange = onSetAutoFontScaling
+                )
+
+                Spacer(Modifier.height(10.dp))
+                Text("Font Size Presets", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FontScalePreset.entries.forEach { scale ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(FontScalePreset.entries) { scale ->
                         LumaFilterPill(
-                            label = scale.label,
-                            selected = settings.fontScalePreset == scale,
+                            label = "${scale.label} (${(scale.scale * 100).toInt()}%)",
+                            selected = kotlin.math.abs(settings.fontScaleMultiplier - scale.scale) < 0.025f,
                             onClick = { onSetFontScale(scale) }
                         )
                     }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Fine Font Scaling: $pct%",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    if (pct != 100) {
+                        TextButton(
+                            onClick = { onSetFontScale(FontScalePreset.MEDIUM) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text("Reset 100%", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+                Slider(
+                    value = settings.fontScaleMultiplier,
+                    onValueChange = { raw ->
+                        val snapped = (kotlin.math.round(raw * 50f) / 50f).coerceIn(0.75f, 1.50f)
+                        onSetFontScaleMultiplier(snapped)
+                    },
+                    valueRange = 0.75f..1.50f
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("75% Compact", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("100%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("150% Giant", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 Spacer(Modifier.height(16.dp))

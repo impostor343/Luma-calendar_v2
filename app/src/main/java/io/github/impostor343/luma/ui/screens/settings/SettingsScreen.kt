@@ -93,6 +93,8 @@ fun SettingsScreen(
     onStartSleep: () -> Unit = {},
     onSetAccent: (AccentPreset) -> Unit,
     onSetFontScale: (FontScalePreset) -> Unit,
+    onSetFontScaleMultiplier: (Float) -> Unit = {},
+    onSetAutoFontScaling: (Boolean) -> Unit = {},
     onSetFontStyle: (FontStylePreset) -> Unit = {},
     onSetColorMix: (ColorMixPreset) -> Unit = {},
     onSetReducedMotion: (Boolean) -> Unit = {},
@@ -324,6 +326,8 @@ fun SettingsScreen(
                 onSetThemeMode = onSetThemeMode,
                 onSetAccent = onSetAccent,
                 onSetFontScale = onSetFontScale,
+                onSetFontScaleMultiplier = onSetFontScaleMultiplier,
+                onSetAutoFontScaling = onSetAutoFontScaling,
                 onSetFontStyle = onSetFontStyle,
                 onSetColorMix = onSetColorMix,
                 onSetReducedMotion = onSetReducedMotion

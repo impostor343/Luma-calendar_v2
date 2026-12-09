@@ -109,6 +109,116 @@ enum class QuoteBlendPalette(
             Color.parseColor("#E2E8F0")
         ),
         darkOutline = Color.parseColor("#EB111827")
+    ),
+    NEON_MINT(
+        key = "neon_mint",
+        label = "Neon Mint",
+        colors = intArrayOf(
+            Color.parseColor("#ECFEFF"),
+            Color.parseColor("#34D399"),
+            Color.parseColor("#2DD4BF"),
+            Color.parseColor("#38BDF8")
+        ),
+        darkOutline = Color.parseColor("#EB062E2A")
+    ),
+    ROYAL_VIOLET(
+        key = "royal_violet",
+        label = "Royal Violet",
+        colors = intArrayOf(
+            Color.parseColor("#EDE9FE"),
+            Color.parseColor("#A78BFA"),
+            Color.parseColor("#C084FC"),
+            Color.parseColor("#F472B6")
+        ),
+        darkOutline = Color.parseColor("#EB1E0B3D")
+    ),
+    ROSE_GOLD(
+        key = "rose_gold",
+        label = "Rose Gold",
+        colors = intArrayOf(
+            Color.parseColor("#FFF7ED"),
+            Color.parseColor("#FDBA74"),
+            Color.parseColor("#FDA4AF"),
+            Color.parseColor("#F9A8D4")
+        ),
+        darkOutline = Color.parseColor("#EB381220")
+    ),
+    CRIMSON_DUSK(
+        key = "crimson_dusk",
+        label = "Crimson Dusk",
+        colors = intArrayOf(
+            Color.parseColor("#FFE4E6"),
+            Color.parseColor("#FB7185"),
+            Color.parseColor("#F43F5E"),
+            Color.parseColor("#A855F7")
+        ),
+        darkOutline = Color.parseColor("#EB2D081B")
+    ),
+    MATCHA_CREAM(
+        key = "matcha_cream",
+        label = "Matcha Cream",
+        colors = intArrayOf(
+            Color.parseColor("#F7FEE7"),
+            Color.parseColor("#BEF264"),
+            Color.parseColor("#86EFAC"),
+            Color.parseColor("#34D399")
+        ),
+        darkOutline = Color.parseColor("#EB0E2B18")
+    ),
+    MIDNIGHT_GOLD(
+        key = "midnight_gold",
+        label = "Midnight Gold",
+        colors = intArrayOf(
+            Color.parseColor("#FEF9C3"),
+            Color.parseColor("#FACC15"),
+            Color.parseColor("#F59E0B"),
+            Color.parseColor("#FB923C")
+        ),
+        darkOutline = Color.parseColor("#EB241505")
+    ),
+    ARCTIC_ICE(
+        key = "arctic_ice",
+        label = "Arctic Ice",
+        colors = intArrayOf(
+            Color.parseColor("#FFFFFF"),
+            Color.parseColor("#E0F2FE"),
+            Color.parseColor("#93C5FD"),
+            Color.parseColor("#60A5FA")
+        ),
+        darkOutline = Color.parseColor("#EB0A1D3D")
+    ),
+    PEACH_BLOSSOM(
+        key = "peach_blossom",
+        label = "Peach Blossom",
+        colors = intArrayOf(
+            Color.parseColor("#FFF1F2"),
+            Color.parseColor("#FDBA74"),
+            Color.parseColor("#FB7185"),
+            Color.parseColor("#FDE047")
+        ),
+        darkOutline = Color.parseColor("#EB381119")
+    ),
+    ELECTRIC_CYAN(
+        key = "electric_cyan",
+        label = "Electric Cyan",
+        colors = intArrayOf(
+            Color.parseColor("#CFFAFE"),
+            Color.parseColor("#22D3EE"),
+            Color.parseColor("#38BDF8"),
+            Color.parseColor("#818CF8")
+        ),
+        darkOutline = Color.parseColor("#EB08203E")
+    ),
+    AMETHYST_TEAL(
+        key = "amethyst_teal",
+        label = "Amethyst Teal",
+        colors = intArrayOf(
+            Color.parseColor("#A5F3FC"),
+            Color.parseColor("#67E8F9"),
+            Color.parseColor("#C084FC"),
+            Color.parseColor("#E879F9")
+        ),
+        darkOutline = Color.parseColor("#EB1D0D36")
     );
 
     companion object {
@@ -152,9 +262,12 @@ enum class QuoteFontStyle(val key: String, val label: String) {
 }
 
 enum class QuoteTextSize(val key: String, val label: String, val baseSp: Float, val minSp: Float) {
-    MEDIUM("medium", "Medium", 25f, 15f),
-    LARGE("large", "Large", 31f, 17f),
-    EXTRA_LARGE("xl", "XL", 38f, 19f);
+    EXTRA_SMALL("xs", "XS", 19f, 12f),
+    SMALL("small", "Small", 23f, 13f),
+    MEDIUM("medium", "Medium", 27f, 15f),
+    LARGE("large", "Large", 33f, 17f),
+    EXTRA_LARGE("xl", "XL", 40f, 19f),
+    JUMBO("jumbo", "Jumbo", 48f, 22f);
 
     companion object {
         fun fromKey(key: String?): QuoteTextSize =
@@ -168,6 +281,12 @@ data class QuoteWidgetStyle(
     val layout: QuoteLayoutStyle = QuoteLayoutStyle.STAGGERED,
     val font: QuoteFontStyle = QuoteFontStyle.POETIC_SERIF,
     val textSize: QuoteTextSize = QuoteTextSize.LARGE,
+    val textScale: Float = 1.0f,
+    val lineSpacingScale: Float = 1.0f,
+    val outlineWidthScale: Float = 1.0f,
+    val useCustomBlend: Boolean = false,
+    val customStartColor: Int = 0xFFFFF4D9.toInt(),
+    val customEndColor: Int = 0xFFC084FC.toInt(),
     val tapAction: String = TAP_SHUFFLE
 ) {
     companion object {
@@ -191,9 +310,34 @@ object QuoteWidgetRenderer {
     private const val KEY_LAYOUT = "quote_layout"
     private const val KEY_FONT = "quote_font"
     private const val KEY_TEXT_SIZE = "quote_text_size"
+    private const val KEY_TEXT_SCALE = "quote_text_scale"
+    private const val KEY_LINE_SPACING_SCALE = "quote_line_spacing_scale"
+    private const val KEY_OUTLINE_WIDTH_SCALE = "quote_outline_width_scale"
+    private const val KEY_USE_CUSTOM_BLEND = "quote_use_custom_blend"
+    private const val KEY_CUSTOM_START_COLOR = "quote_custom_start_color"
+    private const val KEY_CUSTOM_END_COLOR = "quote_custom_end_color"
     private const val KEY_TAP_ACTION = "quote_tap_action"
     private const val KEY_CURRENT_TEXT = "quote_current_text"
     private const val KEY_CURRENT_DAY = "quote_current_day"
+
+    val CUSTOM_COLOR_SWATCHES: List<Pair<String, Int>> = listOf(
+        "Ivory" to 0xFFFFFFFF.toInt(),
+        "Cream" to 0xFFFEF3C7.toInt(),
+        "Sun" to 0xFFFDE047.toInt(),
+        "Amber" to 0xFFFB923C.toInt(),
+        "Coral" to 0xFFFB7185.toInt(),
+        "Rose" to 0xFFF472B6.toInt(),
+        "Fuchsia" to 0xFFE879F9.toInt(),
+        "Violet" to 0xFFC084FC.toInt(),
+        "Indigo" to 0xFF818CF8.toInt(),
+        "Sky" to 0xFF60A5FA.toInt(),
+        "Cyan" to 0xFF22D3EE.toInt(),
+        "Teal" to 0xFF2DD4BF.toInt(),
+        "Mint" to 0xFF6EE7B7.toInt(),
+        "Lime" to 0xFFBEF264.toInt(),
+        "Crimson" to 0xFFF43F5E.toInt(),
+        "Charcoal" to 0xFF1E293B.toInt()
+    )
 
     private val PIVOT_WORDS = setOf("yet", "but", "still", "though", "although", "however", "until", "unless")
     private val WEAK_LINE_ENDERS = setOf(
@@ -213,6 +357,12 @@ object QuoteWidgetRenderer {
             layout = QuoteLayoutStyle.fromKey(prefs.getString(KEY_LAYOUT, null)),
             font = QuoteFontStyle.fromKey(prefs.getString(KEY_FONT, null)),
             textSize = QuoteTextSize.fromKey(prefs.getString(KEY_TEXT_SIZE, null)),
+            textScale = prefs.getFloat(KEY_TEXT_SCALE, 1.0f).coerceIn(0.60f, 1.80f),
+            lineSpacingScale = prefs.getFloat(KEY_LINE_SPACING_SCALE, 1.0f).coerceIn(0.85f, 1.45f),
+            outlineWidthScale = prefs.getFloat(KEY_OUTLINE_WIDTH_SCALE, 1.0f).coerceIn(0.60f, 1.80f),
+            useCustomBlend = prefs.getBoolean(KEY_USE_CUSTOM_BLEND, false),
+            customStartColor = prefs.getInt(KEY_CUSTOM_START_COLOR, Color.parseColor("#FFF4D9")),
+            customEndColor = prefs.getInt(KEY_CUSTOM_END_COLOR, Color.parseColor("#C084FC")),
             tapAction = prefs.getString(KEY_TAP_ACTION, QuoteWidgetStyle.TAP_SHUFFLE) ?: QuoteWidgetStyle.TAP_SHUFFLE
         )
     }
@@ -224,6 +374,12 @@ object QuoteWidgetRenderer {
             .putString(KEY_LAYOUT, style.layout.key)
             .putString(KEY_FONT, style.font.key)
             .putString(KEY_TEXT_SIZE, style.textSize.key)
+            .putFloat(KEY_TEXT_SCALE, style.textScale.coerceIn(0.60f, 1.80f))
+            .putFloat(KEY_LINE_SPACING_SCALE, style.lineSpacingScale.coerceIn(0.85f, 1.45f))
+            .putFloat(KEY_OUTLINE_WIDTH_SCALE, style.outlineWidthScale.coerceIn(0.60f, 1.80f))
+            .putBoolean(KEY_USE_CUSTOM_BLEND, style.useCustomBlend)
+            .putInt(KEY_CUSTOM_START_COLOR, style.customStartColor)
+            .putInt(KEY_CUSTOM_END_COLOR, style.customEndColor)
             .putString(KEY_TAP_ACTION, style.tapAction)
             .apply()
     }
@@ -431,15 +587,17 @@ object QuoteWidgetRenderer {
         }
 
         // Start generous and scale smoothly until the whole poem fits with comfortable breathing room
-        val scaleForArea = ((min(safeW, safeH) / density) / 145f).coerceIn(0.85f, 1.35f)
-        var textSizePx = (style.textSize.baseSp * scaleForArea * density).coerceAtMost(availH * 0.34f)
-        val minTextSizePx = (style.textSize.minSp * density).coerceAtLeast(12f * density)
+        val scaleForArea = ((min(safeW, safeH) / density) / 145f).coerceIn(0.85f, 1.45f)
+        val userScale = style.textScale.coerceIn(0.60f, 1.80f)
+        var textSizePx = (style.textSize.baseSp * userScale * scaleForArea * density).coerceAtMost(availH * 0.44f)
+        val minTextSizePx = (style.textSize.minSp * min(userScale, 1.0f) * density).coerceAtLeast(10f * density)
 
         val measurePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val strokeFactor = when (style.outline) {
+        val baseStrokeFactor = when (style.outline) {
             QuoteOutlineStyle.BOLD_INK -> 0.175f
             else -> 0.125f
         }
+        val strokeFactor = (baseStrokeFactor * style.outlineWidthScale.coerceIn(0.60f, 1.80f)).coerceIn(0.06f, 0.28f)
 
         // Fit loop: ensure widest line (plus stroke & poetic stagger headroom) and total height fit cleanly
         var lineMetrics = emptyList<LineDrawSpec>()
@@ -513,7 +671,11 @@ object QuoteWidgetRenderer {
         val blockTop = startY
         val blockBottom = cursorY.coerceAtLeast(blockTop + 10f)
 
-        val gradientColors = style.palette.colors
+        val gradientColors = if (style.useCustomBlend) {
+            intArrayOf(style.customStartColor, blendMidColor(style.customStartColor, style.customEndColor), style.customEndColor)
+        } else {
+            style.palette.colors
+        }
         val shader = LinearGradient(
             blockLeft,
             blockTop,
@@ -527,7 +689,7 @@ object QuoteWidgetRenderer {
         val outlineColor = when (style.outline) {
             QuoteOutlineStyle.DARK -> Color.parseColor("#EE0B0E17")
             QuoteOutlineStyle.BOLD_INK -> Color.parseColor("#FA070910")
-            QuoteOutlineStyle.TINTED -> style.palette.darkOutline
+            QuoteOutlineStyle.TINTED -> if (style.useCustomBlend) darkenForOutline(style.customEndColor) else style.palette.darkOutline
             QuoteOutlineStyle.LIGHT -> Color.parseColor("#F4FFFFFF")
         }
         val shadowColor = when (style.outline) {
@@ -575,6 +737,20 @@ object QuoteWidgetRenderer {
         return bitmap
     }
 
+    private fun blendMidColor(c1: Int, c2: Int): Int {
+        val r = (Color.red(c1) + Color.red(c2)) / 2
+        val g = (Color.green(c1) + Color.green(c2)) / 2
+        val b = (Color.blue(c1) + Color.blue(c2)) / 2
+        return Color.argb(255, r, g, b)
+    }
+
+    private fun darkenForOutline(color: Int): Int {
+        val r = (Color.red(color) * 0.24f).roundToInt().coerceIn(0, 255)
+        val g = (Color.green(color) * 0.24f).roundToInt().coerceIn(0, 255)
+        val b = (Color.blue(color) * 0.24f).roundToInt().coerceIn(0, 255)
+        return Color.argb(238, r, g, b)
+    }
+
     private fun buildLineSpecs(
         lines: List<String>,
         isEmphasisLine: BooleanArray,
@@ -583,7 +759,8 @@ object QuoteWidgetRenderer {
         paint: Paint
     ): List<LineDrawSpec> {
         val result = ArrayList<LineDrawSpec>(lines.size)
-        val lineSpacingMultiplier = if (lines.size <= 4) 1.30f else 1.22f
+        val baseSpacing = if (lines.size <= 4) 1.30f else 1.22f
+        val lineSpacingMultiplier = (baseSpacing * style.lineSpacingScale.coerceIn(0.85f, 1.45f)).coerceIn(1.02f, 1.90f)
 
         for (i in lines.indices) {
             val emphasis = isEmphasisLine[i]

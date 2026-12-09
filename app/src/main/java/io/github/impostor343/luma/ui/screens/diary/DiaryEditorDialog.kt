@@ -1,5 +1,6 @@
 package io.github.impostor343.luma.ui.screens.diary
 
+import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -7,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -16,12 +18,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import io.github.impostor343.luma.data.db.DiaryEntryEntity
 import io.github.impostor343.luma.data.model.DiaryCategory
 import io.github.impostor343.luma.data.model.DiaryMood
@@ -65,37 +76,143 @@ fun DiaryEditorDialog(
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     if (showBodyPage) {
+        val bodyScrollState = rememberScrollState()
+        val density = LocalDensity.current
+        var bodyValue by remember { mutableStateOf(TextFieldValue(body, TextRange(body.length))) }
+        var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+        var viewportHeightPx by remember { mutableIntStateOf(0) }
+        val imeBottomPx = WindowInsets.ime.getBottom(density)
+        val bodyPaddingPx = with(density) { 16.dp.roundToPx() }
+        val cursorBufferPx = with(density) { 56.dp.roundToPx() }
+
+        // Automatically keep the active cursor line comfortably visible above the keyboard
+        LaunchedEffect(bodyValue.text, bodyValue.selection, imeBottomPx, viewportHeightPx, textLayoutResult) {
+            val layout = textLayoutResult ?: return@LaunchedEffect
+            if (viewportHeightPx <= 0) return@LaunchedEffect
+            val cursorIdx = bodyValue.selection.end.coerceIn(0, bodyValue.text.length)
+            val cursorRect = runCatching { layout.getCursorRect(cursorIdx) }.getOrNull() ?: return@LaunchedEffect
+            val cursorTopInScroll = (cursorRect.top + bodyPaddingPx).toInt()
+            val cursorBottomInScroll = (cursorRect.bottom + bodyPaddingPx).toInt()
+            val targetBottom = cursorBottomInScroll + cursorBufferPx
+            val visibleTop = bodyScrollState.value
+            val visibleBottom = visibleTop + viewportHeightPx
+            when {
+                targetBottom > visibleBottom -> {
+                    val dest = (targetBottom - viewportHeightPx).coerceIn(0, bodyScrollState.maxValue)
+                    bodyScrollState.animateScrollTo(dest)
+                }
+                cursorTopInScroll < visibleTop + bodyPaddingPx -> {
+                    val dest = (cursorTopInScroll - bodyPaddingPx).coerceIn(0, bodyScrollState.maxValue)
+                    bodyScrollState.animateScrollTo(dest)
+                }
+            }
+        }
+
+        val wordCount = remember(bodyValue.text) {
+            bodyValue.text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        }
+
         Dialog(
-            onDismissRequest = { showBodyPage = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            onDismissRequest = {
+                body = bodyValue.text
+                showBodyPage = false
+            },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            val bodyDialogView = LocalView.current
+            SideEffect {
+                (bodyDialogView.parent as? DialogWindowProvider)?.window?.let { w ->
+                    WindowCompat.setDecorFitsSystemWindows(w, false)
+                    @Suppress("DEPRECATION")
+                    w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(18.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = title.ifBlank { "Diary entry" },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title.ifBlank { "Diary entry" },
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "$wordCount ${if (wordCount == 1) "word" else "words"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Button(
-                            onClick = { showBodyPage = false },
+                            onClick = {
+                                body = bodyValue.text
+                                showBodyPage = false
+                            },
                             shape = RoundedCornerShape(12.dp)
                         ) { Text("Done") }
                     }
-                    OutlinedTextField(
-                        value = body,
-                        onValueChange = { body = it; errorMsg = null },
-                        placeholder = { Text("Write here...") },
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().weight(1f).testTag("diary_editor_body")
-                    )
+                        color = ext.cardBg,
+                        border = BorderStroke(1.dp, ext.cardBorder)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .onSizeChanged { viewportHeightPx = it.height }
+                                .verticalScroll(bodyScrollState)
+                                .padding(16.dp)
+                        ) {
+                            BasicTextField(
+                                value = bodyValue,
+                                onValueChange = { next ->
+                                    bodyValue = next
+                                    body = next.text
+                                    errorMsg = null
+                                },
+                                onTextLayout = { layout ->
+                                    textLayoutResult = layout
+                                },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                decorationBox = { innerTextField ->
+                                    Box(modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 280.dp)) {
+                                        if (bodyValue.text.isEmpty()) {
+                                            Text(
+                                                text = "Write here...",
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("diary_editor_body")
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -103,12 +220,21 @@ fun DiaryEditorDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        val mainDialogView = LocalView.current
+        SideEffect {
+            (mainDialogView.parent as? DialogWindowProvider)?.window?.let { w ->
+                WindowCompat.setDecorFitsSystemWindows(w, false)
+                @Suppress("DEPRECATION")
+                w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
+        }
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.88f),
+                .fillMaxHeight(0.88f)
+                .imePadding(),
             shape = RoundedCornerShape(24.dp),
             color = ext.cardBg,
             border = BorderStroke(1.dp, ext.cardBorder)

@@ -4,18 +4,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = 3000;
+const PORT = Number(process.env.DEFAULT_APP_PORT || 3000);
 
 const ZIP_PATH = path.join(__dirname, "Luma_Redesigned.zip");
-const APK_PATH = path.join(
-  __dirname,
-  "app",
-  "build",
-  "outputs",
-  "apk",
-  "debug",
-  "app-debug.apk"
-);
+const APK_CANDIDATES = [
+  path.join(__dirname, "app", "build", "outputs", "apk", "debug", "app-debug.apk"),
+  path.join(__dirname, ".build-outputs", "app-debug.apk"),
+];
+
+function resolveApkPath() {
+  for (const candidate of APK_CANDIDATES) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return APK_CANDIDATES[0];
+}
 
 function fileStats(filePath) {
   try {
@@ -32,7 +34,7 @@ function fileStats(filePath) {
 
 function renderHtml() {
   const zip = fileStats(ZIP_PATH);
-  const apk = fileStats(APK_PATH);
+  const apk = fileStats(resolveApkPath());
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -210,10 +212,10 @@ function renderHtml() {
 </html>`;
 }
 
-function streamFile(res, filePath, contentType, downloadName) {
+function streamFile(req, res, filePath, contentType, downloadName) {
   if (!fs.existsSync(filePath)) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("File not found.");
+    res.end(req.method === "HEAD" ? undefined : "File not found.");
     return;
   }
   const stat = fs.statSync(filePath);
@@ -221,30 +223,56 @@ function streamFile(res, filePath, contentType, downloadName) {
     "Content-Type": contentType,
     "Content-Length": stat.size,
     "Content-Disposition": `attachment; filename="${downloadName}"`,
+    "X-Content-Type-Options": "nosniff",
   });
-  fs.createReadStream(filePath).pipe(res);
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+  const stream = fs.createReadStream(filePath);
+  stream.on("error", () => {
+    if (!res.headersSent) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+    }
+    res.end();
+  });
+  stream.pipe(res);
 }
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   if (url.pathname === "/download/Luma_Redesigned.zip") {
-    return streamFile(res, ZIP_PATH, "application/zip", "Luma_Redesigned.zip");
+    return streamFile(req, res, ZIP_PATH, "application/zip", "Luma_Redesigned.zip");
   }
   if (url.pathname === "/download/luma-debug.apk") {
     return streamFile(
+      req,
       res,
-      APK_PATH,
+      resolveApkPath(),
       "application/vnd.android.package-archive",
       "Luma-debug.apk"
     );
   }
   if (url.pathname === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true }));
+    res.writeHead(200, {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    });
+    res.end(req.method === "HEAD" ? undefined : JSON.stringify({ ok: true }));
     return;
   }
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-  res.end(renderHtml());
+  const html = renderHtml();
+  res.writeHead(200, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.end(req.method === "HEAD" ? undefined : html);
+});
+
+server.on("error", (err) => {
+  console.error("Server error:", err);
+  process.exit(1);
 });
 
 server.listen(PORT, "0.0.0.0", () => {

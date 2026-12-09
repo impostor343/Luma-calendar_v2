@@ -13,15 +13,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import android.view.WindowManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.BorderStroke
 import io.github.impostor343.luma.data.db.ReviewEntity
 import io.github.impostor343.luma.data.model.ReviewCategory
@@ -40,6 +46,7 @@ fun ReviewEditorDialog(
     sourceEventId: String? = null,
     sourceFreestyleId: String? = null,
     series: List<io.github.impostor343.luma.data.db.SeriesEntity> = emptyList(),
+    existingReviews: List<ReviewEntity> = emptyList(),
     prefillEpisodeRef: String = "",
     onDismiss: () -> Unit,
     onSave: (ReviewEntity) -> Unit
@@ -99,14 +106,31 @@ fun ReviewEditorDialog(
         category == ReviewCategory.STUDY_TOPICS ||
         category == ReviewCategory.BYTEWISE
 
+    var movieSearchQuery by remember { mutableStateOf("") }
+    val existingMovies = remember(existingReviews) {
+        existingReviews
+            .filter { it.category == ReviewCategory.MOVIES.name }
+            .distinctBy { it.title.trim().lowercase() }
+            .sortedBy { it.title.lowercase() }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        val reviewDialogView = LocalView.current
+        SideEffect {
+            (reviewDialogView.parent as? DialogWindowProvider)?.window?.let { w ->
+                WindowCompat.setDecorFitsSystemWindows(w, false)
+                @Suppress("DEPRECATION")
+                w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
+        }
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.88f),
+                .fillMaxHeight(0.88f)
+                .imePadding(),
             shape = RoundedCornerShape(28.dp),
             color = ext.cardBg,
             border = BorderStroke(1.dp, ext.cardBorder)
@@ -153,6 +177,86 @@ fun ReviewEditorDialog(
                                 label = { Text(cat.label) }
                             )
                         }
+                    }
+
+                    if (category == ReviewCategory.MOVIES && existingMovies.isNotEmpty()) {
+                        val filteredMovies = remember(existingMovies, movieSearchQuery) {
+                            val q = movieSearchQuery.trim()
+                            if (q.isBlank()) existingMovies
+                            else existingMovies.filter {
+                                it.title.contains(q, ignoreCase = true) ||
+                                    it.genre.contains(q, ignoreCase = true) ||
+                                    it.tagsCsv.contains(q, ignoreCase = true)
+                            }
+                        }
+                        Text("Pick or Search Movie", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(
+                            value = movieSearchQuery,
+                            onValueChange = { movieSearchQuery = it },
+                            placeholder = { Text("Search movies by name or genre...") },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                if (movieSearchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { movieSearchQuery = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Clear movie search", modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("review_movie_picker_search")
+                        )
+                        if (filteredMovies.isEmpty()) {
+                            Text(
+                                text = "No saved movie matching \"$movieSearchQuery\"",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(filteredMovies, key = { it.id }) { m ->
+                                    val isSelected = title.equals(m.title, ignoreCase = true)
+                                    val isRated = m.rating > 0f
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = {
+                                            title = m.title
+                                            if (genre.isBlank() && m.genre.isNotBlank()) genre = m.genre
+                                            if (coverUri.isNullOrBlank() && !m.coverUri.isNullOrBlank()) coverUri = m.coverUri
+                                        },
+                                        label = {
+                                            Text(
+                                                if (isRated) "${m.title} (${"%.1f".format(m.rating)})" else m.title
+                                            )
+                                        },
+                                        colors = if (isRated && !isSelected) {
+                                            FilterChipDefaults.filterChipColors(
+                                                containerColor = Color(0xFF16A34A).copy(alpha = 0.14f),
+                                                labelColor = Color(0xFF16A34A)
+                                            )
+                                        } else {
+                                            FilterChipDefaults.filterChipColors()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (category == ReviewCategory.SERIES && series.isNotEmpty()) {
+                        SeriesEpisodePicker(
+                            series = series,
+                            reviews = existingReviews,
+                            currentTitle = title,
+                            episodeRef = episodeRef,
+                            onPick = { selectedSeriesTitle, ref ->
+                                title = selectedSeriesTitle
+                                seriesId = series.firstOrNull { it.title.equals(selectedSeriesTitle, ignoreCase = true) }?.id
+                                episodeRef = ref
+                            }
+                        )
                     }
 
                     if (category == ReviewCategory.CUSTOM) {
@@ -233,19 +337,6 @@ fun ReviewEditorDialog(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-
-                    if (category == ReviewCategory.SERIES && series.isNotEmpty()) {
-                        SeriesEpisodePicker(
-                            series = series,
-                            currentTitle = title,
-                            episodeRef = episodeRef,
-                            onPick = { selectedSeriesTitle, ref ->
-                                title = selectedSeriesTitle
-                                seriesId = series.firstOrNull { it.title.equals(selectedSeriesTitle, ignoreCase = true) }?.id
-                                episodeRef = ref
-                            }
-                        )
-                    }
 
                     if (isMedia) {
                         OutlinedTextField(value = genre, onValueChange = { genre = it }, label = { Text("Genre") }, singleLine = true, modifier = Modifier.fillMaxWidth())

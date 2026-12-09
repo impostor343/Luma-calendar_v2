@@ -12,6 +12,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.impostor343.luma.data.model.AccentPreset
 import io.github.impostor343.luma.data.model.ColorMixPreset
@@ -103,6 +106,8 @@ fun LumaTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     accentPreset: AccentPreset = AccentPreset.EUCALYPTUS,
     fontScalePreset: FontScalePreset = FontScalePreset.MEDIUM,
+    fontScaleMultiplier: Float = fontScalePreset.scale,
+    autoFontScaling: Boolean = true,
     fontStylePreset: FontStylePreset = FontStylePreset.LUMA,
     colorMixPreset: ColorMixPreset = ColorMixPreset.NONE,
     reducedMotionOverride: Boolean = false,
@@ -230,15 +235,35 @@ fun LumaTheme(
     )
 
     val systemReducedMotion = rememberSystemReducedMotion()
+    val baseDensity = LocalDensity.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val screenAutoFactor = if (autoFontScaling) {
+        when {
+            screenWidthDp < 350 -> 0.94f
+            screenWidthDp >= 600 -> 1.07f
+            screenWidthDp >= 430 -> 1.03f
+            else -> 1.00f
+        }
+    } else 1.0f
+    val appliedDensity = if (autoFontScaling) {
+        Density(
+            density = baseDensity.density,
+            fontScale = baseDensity.fontScale.coerceIn(0.85f, 1.45f)
+        )
+    } else {
+        Density(density = baseDensity.density, fontScale = 1.0f)
+    }
+    val effectiveScale = (fontScaleMultiplier.coerceIn(0.75f, 1.50f) * screenAutoFactor).coerceIn(0.72f, 1.60f)
 
     CompositionLocalProvider(
+        LocalDensity provides appliedDensity,
         LocalLumaColors provides extended,
         LocalReducedMotion provides (systemReducedMotion || reducedMotionOverride),
         LocalContentColor provides ink
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = lumaTypography(fontScalePreset.scale, fontStylePreset),
+            typography = lumaTypography(effectiveScale, fontStylePreset),
             shapes = LumaShapes,
             content = content
         )

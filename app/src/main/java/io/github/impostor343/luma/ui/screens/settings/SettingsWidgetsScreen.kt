@@ -608,11 +608,11 @@ fun SettingsWidgetsScreen(
                 LumaDivider()
                 Spacer(Modifier.height(10.dp))
 
-                Text("Color Blend Palette", style = MaterialTheme.typography.labelLarge)
+                Text("Color Blend Palettes (${QuoteBlendPalette.entries.size})", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(QuoteBlendPalette.entries) { palette ->
-                        val selected = quoteStyle.palette == palette
+                        val selected = !quoteStyle.useCustomBlend && quoteStyle.palette == palette
                         val swatchColors = palette.colors.map { Color(it) }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -623,7 +623,9 @@ fun SettingsWidgetsScreen(
                             ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable { updateQuoteStyle(quoteStyle.copy(palette = palette)) }
+                                .clickable {
+                                    updateQuoteStyle(quoteStyle.copy(palette = palette, useCustomBlend = false))
+                                }
                         ) {
                             Column(
                                 modifier = Modifier
@@ -651,6 +653,60 @@ fun SettingsWidgetsScreen(
                     }
                 }
 
+                Spacer(Modifier.height(10.dp))
+                SettingsSwitchRow(
+                    title = "Custom 2-Color Blend",
+                    subtitle = "Mix your own top-to-bottom color gradient",
+                    checked = quoteStyle.useCustomBlend,
+                    onCheckedChange = { updateQuoteStyle(quoteStyle.copy(useCustomBlend = it)) }
+                )
+                if (quoteStyle.useCustomBlend) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Top Blend Color", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(QuoteWidgetRenderer.CUSTOM_COLOR_SWATCHES) { (_, argb) ->
+                            val selected = quoteStyle.customStartColor == argb
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (selected) 3.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        updateQuoteStyle(quoteStyle.copy(customStartColor = argb, useCustomBlend = true))
+                                    }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Bottom Blend Color", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(QuoteWidgetRenderer.CUSTOM_COLOR_SWATCHES) { (_, argb) ->
+                            val selected = quoteStyle.customEndColor == argb
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (selected) 3.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        updateQuoteStyle(quoteStyle.copy(customEndColor = argb, useCustomBlend = true))
+                                    }
+                            )
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(12.dp))
                 Text("Text Outline", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(6.dp))
@@ -664,7 +720,21 @@ fun SettingsWidgetsScreen(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Outline Thickness: ${(quoteStyle.outlineWidthScale * 100f).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Slider(
+                    value = quoteStyle.outlineWidthScale,
+                    onValueChange = { raw ->
+                        val snapped = (kotlin.math.round(raw * 20f) / 20f).coerceIn(0.60f, 1.80f)
+                        updateQuoteStyle(quoteStyle.copy(outlineWidthScale = snapped))
+                    },
+                    valueRange = 0.60f..1.80f
+                )
+
+                Spacer(Modifier.height(10.dp))
                 Text("Spacious Layout", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(6.dp))
                 LumaSegmentedControl(
@@ -691,16 +761,61 @@ fun SettingsWidgetsScreen(
                 )
 
                 Spacer(Modifier.height(12.dp))
-                Text("Text Size", style = MaterialTheme.typography.labelLarge)
+                Text("Text Size Preset", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(6.dp))
-                LumaSegmentedControl(
-                    items = QuoteTextSize.entries,
-                    selected = quoteStyle.textSize,
-                    labelFor = { it.label },
-                    onSelect = { updateQuoteStyle(quoteStyle.copy(textSize = it)) }
-                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(QuoteTextSize.entries) { sz ->
+                        LumaFilterPill(
+                            label = sz.label,
+                            selected = quoteStyle.textSize == sz,
+                            onClick = { updateQuoteStyle(quoteStyle.copy(textSize = sz)) }
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Quote Scale: ${(quoteStyle.textScale * 100f).toInt()}%",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    if ((quoteStyle.textScale * 100f).toInt() != 100) {
+                        TextButton(
+                            onClick = { updateQuoteStyle(quoteStyle.copy(textScale = 1.0f)) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text("Reset", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+                Slider(
+                    value = quoteStyle.textScale,
+                    onValueChange = { raw ->
+                        val snapped = (kotlin.math.round(raw * 20f) / 20f).coerceIn(0.60f, 1.80f)
+                        updateQuoteStyle(quoteStyle.copy(textScale = snapped))
+                    },
+                    valueRange = 0.60f..1.80f
+                )
+
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Line Spacing: ${(quoteStyle.lineSpacingScale * 100f).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Slider(
+                    value = quoteStyle.lineSpacingScale,
+                    onValueChange = { raw ->
+                        val snapped = (kotlin.math.round(raw * 20f) / 20f).coerceIn(0.85f, 1.45f)
+                        updateQuoteStyle(quoteStyle.copy(lineSpacingScale = snapped))
+                    },
+                    valueRange = 0.85f..1.45f
+                )
+
+                Spacer(Modifier.height(10.dp))
                 Text("Tap Action", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(6.dp))
                 LumaSegmentedControl(

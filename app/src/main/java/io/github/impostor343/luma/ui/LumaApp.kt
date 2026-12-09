@@ -302,6 +302,8 @@ fun LumaApp(
         themeMode = if (state.sleepActive) io.github.impostor343.luma.data.model.ThemeMode.DARK else state.settings.themeMode,
         accentPreset = state.settings.accentPreset,
         fontScalePreset = state.settings.fontScalePreset,
+        fontScaleMultiplier = state.settings.fontScaleMultiplier,
+        autoFontScaling = state.settings.autoFontScaling,
         fontStylePreset = state.settings.fontStylePreset,
         colorMixPreset = state.settings.colorMixPreset,
         reducedMotionOverride = state.settings.reducedMotionOverride
@@ -573,6 +575,7 @@ fun LumaApp(
                 ReviewEditorDialog(
                     initial = editingReview,
                     series = viewModel.seriesList.collectAsState().value,
+                    existingReviews = state.reviews,
                     prefillTitle = reviewPrefillTitle,
                     prefillCategory = reviewPrefillCategory,
                     prefillEpisodeRef = reviewPrefillEpisode,
@@ -1094,6 +1097,8 @@ private fun LumaTabContent(
             onStartSleep = viewModel::startSleep,
             onSetAccent = viewModel::setAccentPreset,
             onSetFontScale = viewModel::setFontScalePreset,
+            onSetFontScaleMultiplier = viewModel::setFontScaleMultiplier,
+            onSetAutoFontScaling = viewModel::setAutoFontScaling,
             onSetFontStyle = viewModel::setFontStyle,
             onSetColorMix = viewModel::setColorMix,
             onSetReducedMotion = viewModel::setReducedMotionOverride,
