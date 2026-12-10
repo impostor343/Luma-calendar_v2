@@ -438,7 +438,8 @@ fun SettingsScreen(
                 onRestoreClick = {
                     restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                 },
-                onRunIntegrityCheck = onRunIntegrityCheck
+                onRunIntegrityCheck = onRunIntegrityCheck,
+                onShowMessage = onShowMessage
             )
 
             SettingsSection.HELP_DIAGNOSTICS -> HelpDiagnosticsSubScreen(

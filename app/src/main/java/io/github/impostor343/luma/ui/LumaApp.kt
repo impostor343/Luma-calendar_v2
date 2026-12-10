@@ -1037,7 +1037,30 @@ private fun LumaTabContent(
             onOpenLecture = onOpenLecture,
             onAddCollegeEvent = onOpenAddCollegeEvent,
             onOpenEvent = onOpenEventDetail,
-            onConfirmImport = viewModel::confirmCollegeImport
+            onConfirmImport = viewModel::confirmCollegeImport,
+            chapters = viewModel.subjectChapters.collectAsStateWithLifecycle().value,
+            materials = viewModel.chapterMaterials.collectAsStateWithLifecycle().value,
+            questions = viewModel.subjectQuestions.collectAsStateWithLifecycle().value,
+            revisionSessions = viewModel.revisionSessions.collectAsStateWithLifecycle().value,
+            examPlans = viewModel.examPlans.collectAsStateWithLifecycle().value,
+            examPlanItems = viewModel.examPlanItems.collectAsStateWithLifecycle().value,
+            onUpdateManualAttendance = viewModel::updateSubjectManualAttendance,
+            onQuickAdjustAttendance = viewModel::quickAdjustSubjectAttendance,
+            onSaveChapter = viewModel::saveSubjectChapter,
+            onToggleChapterRevised = viewModel::toggleChapterRevised,
+            onDeleteChapter = viewModel::deleteSubjectChapter,
+            onSaveMaterial = viewModel::saveChapterMaterial,
+            onDeleteMaterial = viewModel::deleteChapterMaterial,
+            onSaveQuestion = viewModel::saveSubjectQuestion,
+            onDeleteQuestion = viewModel::deleteSubjectQuestion,
+            onLogRevisionSession = viewModel::logRevisionSession,
+            onSaveExamPlan = viewModel::saveExamPlan,
+            onDeleteExamPlan = viewModel::deleteExamPlan,
+            onSaveExamPlanItem = viewModel::saveExamPlanItem,
+            onSaveExamPlanItems = viewModel::saveExamPlanItems,
+            onDeleteExamPlanItem = viewModel::deleteExamPlanItem,
+            onSetAllExamPlanItemsChecked = viewModel::setAllExamPlanItemsChecked,
+            onShowMessage = viewModel::showMessage
         )
 
         LumaTab.DIARY -> DiaryTabWithPowerLock(
@@ -1087,7 +1110,14 @@ private fun LumaTabContent(
             onAddSeries = viewModel::saveSeries,
             onRateEpisode = onRateEpisode,
             onDeleteSeries = viewModel::deleteSeries,
-            onImportMedia = viewModel::importMedia
+            onImportMedia = viewModel::importMedia,
+            personalTopLists = viewModel.personalTopLists.collectAsStateWithLifecycle().value,
+            personalTopListItems = viewModel.personalTopListItems.collectAsStateWithLifecycle().value,
+            onSaveTopList = viewModel::savePersonalTopList,
+            onDeleteTopList = viewModel::deletePersonalTopList,
+            onSaveTopListItem = viewModel::savePersonalTopListItem,
+            onDeleteTopListItem = viewModel::deletePersonalTopListItem,
+            onReorderTopListItems = viewModel::reorderPersonalTopListItems
         )
 
         LumaTab.SETTINGS -> SettingsScreen(

@@ -39,7 +39,16 @@ data class LumaBackupBundle(
     val bytewiseSessionLinks: List<BytewiseSessionLinkEntity> = emptyList(),
     val bytewiseOutboundEvents: List<BytewiseOutboundEventEntity> = emptyList(),
     /** Poster images: file name -> Base64 JPEG. Restored into the app's covers folder. */
-    val coverImages: Map<String, String> = emptyMap()
+    val coverImages: Map<String, String> = emptyMap(),
+    // Study Vault & Personal Top Lists (all defaulted for backwards-compatible restores)
+    val subjectChapters: List<SubjectChapterEntity> = emptyList(),
+    val chapterMaterials: List<ChapterMaterialEntity> = emptyList(),
+    val subjectQuestions: List<SubjectQuestionEntity> = emptyList(),
+    val revisionSessions: List<RevisionSessionEntity> = emptyList(),
+    val personalTopLists: List<PersonalTopListEntity> = emptyList(),
+    val personalTopListItems: List<PersonalTopListItemEntity> = emptyList(),
+    val examPlans: List<ExamPlanEntity> = emptyList(),
+    val examPlanItems: List<ExamPlanItemEntity> = emptyList()
 )
 
 data class DataIntegrityReport(
@@ -136,7 +145,15 @@ class BackupManager(
             bytewisePlannedLectures = db.bytewiseSyncDao().getAllPlannedLecturesSnapshot(),
             bytewiseSessionLinks = db.bytewiseSyncDao().getAllSessionLinksSnapshot(),
             bytewiseOutboundEvents = db.bytewiseSyncDao().getAllOutboundEventsSnapshot(),
-            coverImages = readCoverImages(coverNames)
+            coverImages = readCoverImages(coverNames),
+            subjectChapters = db.studyVaultDao().getAllChaptersSnapshot(),
+            chapterMaterials = db.studyVaultDao().getAllMaterialsSnapshot(),
+            subjectQuestions = db.studyVaultDao().getAllQuestionsSnapshot(),
+            revisionSessions = db.studyVaultDao().getAllRevisionSessionsSnapshot(),
+            personalTopLists = db.personalTopListDao().getAllListsSnapshot(),
+            personalTopListItems = db.personalTopListDao().getAllItemsSnapshot(),
+            examPlans = db.examPlanDao().getAllPlansSnapshot(),
+            examPlanItems = db.examPlanDao().getAllItemsSnapshot()
         )
         return json.encodeToString(bundle)
     }
@@ -173,6 +190,14 @@ class BackupManager(
         if (bundle.bytewiseSessionLinks.isNotEmpty()) db.bytewiseSyncDao().upsertSessionLinks(bundle.bytewiseSessionLinks)
         if (bundle.bytewiseOutboundEvents.isNotEmpty()) db.bytewiseSyncDao().upsertOutboundEvents(bundle.bytewiseOutboundEvents)
         if (bundle.bytewiseMeta.isNotEmpty()) db.bytewiseSyncDao().putAllMeta(bundle.bytewiseMeta)
+        if (bundle.subjectChapters.isNotEmpty()) db.studyVaultDao().upsertChapters(bundle.subjectChapters)
+        if (bundle.chapterMaterials.isNotEmpty()) db.studyVaultDao().upsertMaterials(bundle.chapterMaterials)
+        if (bundle.subjectQuestions.isNotEmpty()) db.studyVaultDao().upsertQuestions(bundle.subjectQuestions)
+        if (bundle.revisionSessions.isNotEmpty()) db.studyVaultDao().upsertRevisionSessions(bundle.revisionSessions)
+        if (bundle.personalTopLists.isNotEmpty()) db.personalTopListDao().upsertLists(bundle.personalTopLists)
+        if (bundle.personalTopListItems.isNotEmpty()) db.personalTopListDao().upsertItems(bundle.personalTopListItems)
+        if (bundle.examPlans.isNotEmpty()) db.examPlanDao().upsertPlans(bundle.examPlans)
+        if (bundle.examPlanItems.isNotEmpty()) db.examPlanDao().upsertItems(bundle.examPlanItems)
 
         return Result.success(bundle)
     }

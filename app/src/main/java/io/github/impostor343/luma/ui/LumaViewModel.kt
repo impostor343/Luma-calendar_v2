@@ -243,7 +243,7 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
         } else emptyList()
 
         val threshold = activeSem?.attendanceThresholdPercent ?: 70
-        val overallAtt = AttendanceCalculator.calculate(activeAttendance, threshold, todayIso)
+        val overallAtt = AttendanceCalculator.calculateOverall(activeSubjects, activeAttendance, threshold, todayIso)
         val subjectAtt = AttendanceCalculator.calculateBySubject(activeSubjects, activeAttendance, threshold, todayIso)
 
         val todayEvents = core.events.filter {
@@ -1110,6 +1110,197 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissIntegrityReport() {
         _integrityReport.value = null
+    }
+
+    // --- Study Vault (Chapters, PDFs/Materials, Question Bank, Revision Sessions) ---
+    val subjectChapters: StateFlow<List<SubjectChapterEntity>> = repo.subjectChaptersFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val chapterMaterials: StateFlow<List<ChapterMaterialEntity>> = repo.chapterMaterialsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val subjectQuestions: StateFlow<List<SubjectQuestionEntity>> = repo.subjectQuestionsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val revisionSessions: StateFlow<List<RevisionSessionEntity>> = repo.revisionSessionsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun updateSubjectManualAttendance(
+        subject: SubjectEntity,
+        manualAttended: Int,
+        manualAbsent: Int,
+        manualOverride: Boolean
+    ) {
+        viewModelScope.launch {
+            repo.updateSubjectManualAttendance(subject, manualAttended, manualAbsent, manualOverride)
+            showMessage("Updated attendance for ${subject.name}.")
+        }
+    }
+
+    fun quickAdjustSubjectAttendance(subject: SubjectEntity, attendedDelta: Int, absentDelta: Int) {
+        viewModelScope.launch {
+            val nextAtt = (subject.manualAttended + attendedDelta).coerceAtLeast(0)
+            val nextAbs = (subject.manualAbsent + absentDelta).coerceAtLeast(0)
+            repo.updateSubjectManualAttendance(subject, nextAtt, nextAbs, subject.manualOverride)
+        }
+    }
+
+    fun saveSubjectChapter(chapter: SubjectChapterEntity) {
+        viewModelScope.launch {
+            repo.saveSubjectChapter(chapter)
+            showMessage("Saved chapter \"${chapter.title}\".")
+        }
+    }
+
+    fun toggleChapterRevised(chapter: SubjectChapterEntity) {
+        viewModelScope.launch {
+            val nextRevised = !chapter.isRevised
+            repo.saveSubjectChapter(
+                chapter.copy(
+                    isRevised = nextRevised,
+                    isCompleted = if (nextRevised) true else chapter.isCompleted,
+                    revisionCount = if (nextRevised) chapter.revisionCount + 1 else chapter.revisionCount,
+                    lastRevisedAt = if (nextRevised) System.currentTimeMillis() else chapter.lastRevisedAt
+                )
+            )
+        }
+    }
+
+    fun deleteSubjectChapter(chapterId: String) {
+        viewModelScope.launch {
+            repo.deleteSubjectChapter(chapterId)
+            showMessage("Chapter deleted.")
+        }
+    }
+
+    fun saveChapterMaterial(material: ChapterMaterialEntity) {
+        viewModelScope.launch {
+            repo.saveChapterMaterial(material)
+            showMessage("Saved material \"${material.title}\".")
+        }
+    }
+
+    fun deleteChapterMaterial(materialId: String) {
+        viewModelScope.launch {
+            repo.deleteChapterMaterial(materialId)
+            showMessage("Material removed.")
+        }
+    }
+
+    fun saveSubjectQuestion(question: SubjectQuestionEntity) {
+        viewModelScope.launch {
+            repo.saveSubjectQuestion(question)
+            showMessage("Saved question to Question Bank.")
+        }
+    }
+
+    fun deleteSubjectQuestion(questionId: String) {
+        viewModelScope.launch {
+            repo.deleteSubjectQuestion(questionId)
+            showMessage("Question deleted.")
+        }
+    }
+
+    fun logRevisionSession(
+        subjectId: String?,
+        examEventId: String?,
+        chapterId: String?,
+        durationMinutes: Int,
+        sessionTitle: String
+    ) {
+        viewModelScope.launch {
+            val todayIso = LocalDate.now(LumaTime.zone()).toString()
+            repo.logRevisionSession(
+                subjectId = subjectId,
+                examEventId = examEventId,
+                chapterId = chapterId,
+                durationMinutes = durationMinutes,
+                dateIso = todayIso,
+                alsoLogFreestyleStudy = true,
+                sessionTitle = sessionTitle
+            )
+            showMessage("Logged ${durationMinutes}m revision session!")
+        }
+    }
+
+    // --- Personal Top Lists (Reviews) ---
+    val personalTopLists: StateFlow<List<PersonalTopListEntity>> = repo.personalTopListsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val personalTopListItems: StateFlow<List<PersonalTopListItemEntity>> = repo.personalTopListItemsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun savePersonalTopList(list: PersonalTopListEntity) {
+        viewModelScope.launch {
+            repo.savePersonalTopList(list)
+            showMessage("Saved list \"${list.title}\".")
+        }
+    }
+
+    fun deletePersonalTopList(listId: String) {
+        viewModelScope.launch {
+            repo.deletePersonalTopList(listId)
+            showMessage("Top list deleted.")
+        }
+    }
+
+    fun savePersonalTopListItem(item: PersonalTopListItemEntity) {
+        viewModelScope.launch {
+            repo.savePersonalTopListItem(item)
+        }
+    }
+
+    fun deletePersonalTopListItem(itemId: String) {
+        viewModelScope.launch {
+            repo.deletePersonalTopListItem(itemId)
+        }
+    }
+
+    fun reorderPersonalTopListItems(listId: String, orderedIds: List<String>) {
+        viewModelScope.launch {
+            repo.reorderPersonalTopListItems(listId, orderedIds)
+        }
+    }
+
+    // --- Exam Planner (Chapters & Practice/Revision Topics Checklist) ---
+    val examPlans: StateFlow<List<ExamPlanEntity>> = repo.examPlansFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val examPlanItems: StateFlow<List<ExamPlanItemEntity>> = repo.examPlanItemsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun saveExamPlan(plan: ExamPlanEntity, initialItems: List<ExamPlanItemEntity>? = null) {
+        viewModelScope.launch {
+            repo.saveExamPlan(plan, initialItems)
+            showMessage("Saved exam plan \"${plan.title}\".")
+        }
+    }
+
+    fun deleteExamPlan(planId: String) {
+        viewModelScope.launch {
+            repo.deleteExamPlan(planId)
+            showMessage("Exam plan deleted.")
+        }
+    }
+
+    fun saveExamPlanItem(item: ExamPlanItemEntity) {
+        viewModelScope.launch {
+            repo.saveExamPlanItem(item)
+        }
+    }
+
+    fun saveExamPlanItems(items: List<ExamPlanItemEntity>) {
+        viewModelScope.launch {
+            repo.saveExamPlanItems(items)
+            showMessage("Added ${items.size} item(s) to exam plan.")
+        }
+    }
+
+    fun deleteExamPlanItem(itemId: String) {
+        viewModelScope.launch {
+            repo.deleteExamPlanItem(itemId)
+        }
+    }
+
+    fun setAllExamPlanItemsChecked(planId: String, checked: Boolean) {
+        viewModelScope.launch {
+            repo.setAllExamPlanItemsChecked(planId, checked)
+        }
     }
 }
 

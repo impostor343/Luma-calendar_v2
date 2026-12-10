@@ -35,5 +35,10 @@ object LumaWidgetUpdater {
         if (quoteIds.isNotEmpty()) {
             QuoteWidgetProvider.updateWidgets(appCtx, mgr, quoteIds)
         }
+
+        val nextClassIds = mgr.getAppWidgetIds(ComponentName(appCtx, NextClassExamWidgetProvider::class.java))
+        if (nextClassIds.isNotEmpty()) {
+            NextClassExamWidgetProvider.updateWidgets(appCtx, mgr, nextClassIds)
+        }
     }
 }

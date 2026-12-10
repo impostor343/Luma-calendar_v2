@@ -23,6 +23,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import io.github.impostor343.luma.data.db.PersonalTopListEntity
+import io.github.impostor343.luma.data.db.PersonalTopListItemEntity
 import io.github.impostor343.luma.data.db.ReviewEntity
 import io.github.impostor343.luma.data.db.SeriesEntity
 import io.github.impostor343.luma.data.model.ReviewCategory
@@ -46,10 +48,20 @@ fun ReviewsScreen(
     onAddSeries: (SeriesEntity) -> Unit = {},
     onDeleteSeries: (String) -> Unit = {},
     onRateEpisode: (String, String, String) -> Unit = { _, _, _ -> },
-    onImportMedia: (ImportedMediaPayload) -> Unit = {}
+    onImportMedia: (ImportedMediaPayload) -> Unit = {},
+    personalTopLists: List<PersonalTopListEntity> = emptyList(),
+    personalTopListItems: List<PersonalTopListItemEntity> = emptyList(),
+    onSaveTopList: (PersonalTopListEntity) -> Unit = {},
+    onDeleteTopList: (String) -> Unit = {},
+    onSaveTopListItem: (PersonalTopListItemEntity) -> Unit = {},
+    onDeleteTopListItem: (String) -> Unit = {},
+    onReorderTopListItems: (String, List<String>) -> Unit = { _, _ -> }
 ) {
     val ext = LocalLumaColors.current
     var selectedCategory by remember { mutableStateOf<ReviewCategory?>(null) }
+    var selectedMood by remember { mutableStateOf<String?>(null) }
+    var topRatedOnly by remember { mutableStateOf(false) }
+    var showTopLists by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showAddSeries by remember { mutableStateOf(false) }
     var editingSeries by remember { mutableStateOf<SeriesEntity?>(null) }
@@ -57,12 +69,21 @@ fun ReviewsScreen(
     var showAiImport by remember { mutableStateOf(false) }
     var showMovieImport by remember { mutableStateOf(false) }
 
-    val visibleSeries = remember(series, searchQuery) {
+    val visibleSeries = remember(series, searchQuery, selectedMood, topRatedOnly, state.reviews) {
         val q = searchQuery.trim()
-        if (q.isBlank()) series else series.filter { it.title.contains(q, ignoreCase = true) }
+        series.filter { s ->
+            val matchQuery = q.isBlank() || s.title.contains(q, ignoreCase = true)
+            val matchMood = selectedMood == null || matchesSeriesMood(s, state.reviews, selectedMood!!)
+            val matchTop = !topRatedOnly || state.reviews.any { r ->
+                r.category == ReviewCategory.SERIES.name &&
+                    (r.seriesId == s.id || r.title.equals(s.title, ignoreCase = true)) &&
+                    r.rating >= 8.0f
+            }
+            matchQuery && matchMood && matchTop
+        }
     }
 
-    val filtered = remember(state.reviews, selectedCategory, searchQuery) {
+    val filtered = remember(state.reviews, selectedCategory, selectedMood, topRatedOnly, searchQuery) {
         val q = searchQuery.trim().lowercase()
         state.reviews.filter { rev ->
             val matchesCat = (selectedCategory == null && rev.category != ReviewCategory.SERIES.name) ||
@@ -72,8 +93,12 @@ fun ReviewsScreen(
                 rev.writtenReview.lowercase().contains(q) ||
                 rev.tagsCsv.lowercase().contains(q) ||
                 rev.genre.lowercase().contains(q) ||
+                rev.emotionalReaction.lowercase().contains(q) ||
                 rev.keyTakeaways.lowercase().contains(q)
-            matchesCat && matchesQuery
+            val matchesMood = selectedMood == null || matchesReviewMood(rev, selectedMood!!)
+            val isMedia = rev.category == ReviewCategory.MOVIES.name || rev.category == ReviewCategory.SERIES.name
+            val matchesTop = !topRatedOnly || (if (isMedia) rev.rating >= 8.0f else rev.rating >= 4.0f)
+            matchesCat && matchesQuery && matchesMood && matchesTop
         }
     }
 
@@ -95,6 +120,22 @@ fun ReviewsScreen(
             onDismiss = { showMovieImport = false },
             onImport = { imported -> onImportMedia(imported) }
         )
+    }
+
+    if (showTopLists) {
+        PersonalTopListsScreen(
+            lists = personalTopLists,
+            allItems = personalTopListItems,
+            reviews = state.reviews,
+            series = series,
+            onBack = { showTopLists = false },
+            onSaveList = onSaveTopList,
+            onDeleteList = onDeleteTopList,
+            onSaveItem = onSaveTopListItem,
+            onDeleteItem = onDeleteTopListItem,
+            onReorderItems = onReorderTopListItems
+        )
+        return
     }
 
     BackHandler(enabled = openSeriesId != null) { openSeriesId = null }
@@ -189,6 +230,80 @@ fun ReviewsScreen(
                         onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
                         modifier = Modifier.testTag("review_filter_${cat.name.lowercase()}")
                     )
+                }
+            }
+        }
+
+        // Personal Top Lists quick-access card + Mood Filter Chips
+        item(key = "reviews_toplists_and_moods") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    onClick = { showTopLists = true },
+                    shape = RoundedCornerShape(14.dp),
+                    color = ext.cardBg,
+                    border = BorderStroke(1.dp, ext.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Rounded.EmojiEvents,
+                                contentDescription = null,
+                                tint = ext.starGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Personal Top Lists",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (personalTopLists.isEmpty()) "Create ranked movie, series & book lists"
+                                    else "${personalTopLists.size} list(s) • ${personalTopListItems.size} ranked entries",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "Open top lists",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item {
+                        LumaFilterPill(
+                            label = "Top Rated 8+",
+                            selected = topRatedOnly,
+                            onClick = { topRatedOnly = !topRatedOnly }
+                        )
+                    }
+                    item {
+                        LumaFilterPill(
+                            label = "All Moods",
+                            selected = selectedMood == null,
+                            onClick = { selectedMood = null }
+                        )
+                    }
+                    items(REVIEW_MOOD_PRESETS) { mood ->
+                        LumaFilterPill(
+                            label = mood,
+                            selected = selectedMood == mood,
+                            onClick = { selectedMood = if (selectedMood == mood) null else mood }
+                        )
+                    }
                 }
             }
         }

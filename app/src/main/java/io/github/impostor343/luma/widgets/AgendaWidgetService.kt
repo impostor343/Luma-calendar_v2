@@ -13,6 +13,7 @@ import io.github.impostor343.luma.data.db.LumaDatabase
 import io.github.impostor343.luma.data.model.AttendanceStatus
 import io.github.impostor343.luma.data.model.EventCategory
 import io.github.impostor343.luma.data.prefs.LumaPreferences
+import io.github.impostor343.luma.domain.AttendanceCalculator
 import io.github.impostor343.luma.domain.LumaTime
 import io.github.impostor343.luma.sync.BytewisePlansParser
 import kotlinx.coroutines.runBlocking
@@ -35,7 +36,9 @@ private sealed class AgendaRow {
         val statusLabel: String,
         val statusColor: Int,
         val dayLabel: String,
-        val subjectColor: Int
+        val subjectColor: Int,
+        val smartBunkText: String,
+        val smartBunkColor: Int
     ) : AgendaRow()
 
     data class PersonalTask(
@@ -112,9 +115,11 @@ private class AgendaRemoteViewsFactory(
                 val todayLectures = db.collegeDao().getLecturesForSemester(activeSem.id)
                     .filter { it.dayOfWeek == todayDow }
                     .sortedWith(compareBy({ it.lectureNumber }, { it.startTimeMinutes }))
-                val attendanceToday = db.collegeDao().getAttendanceForSemester(activeSem.id)
+                val allAttendance = db.collegeDao().getAttendanceForSemester(activeSem.id)
+                val attendanceToday = allAttendance
                     .filter { it.dateIso == todayIso }
                     .associateBy { it.lectureId }
+                val attendanceBySubject = allAttendance.groupBy { it.subjectId }
 
                 todayLectures.forEach { lec ->
                     val subject = subjectsById[lec.subjectId]
@@ -125,6 +130,32 @@ private class AgendaRemoteViewsFactory(
                         AttendanceStatus.CANCELLED.name -> "Cancelled" to Color.parseColor("#64748B")
                         AttendanceStatus.HOLIDAY.name -> "Holiday" to Color.parseColor("#3B82F6")
                         else -> "Pending" to Color.parseColor("#B86B11")
+                    }
+                    val subSummary = if (subject != null) {
+                        AttendanceCalculator.calculateForSubject(
+                            subject = subject,
+                            subjectRecords = attendanceBySubject[subject.id].orEmpty(),
+                            thresholdPercent = activeSem.attendanceThresholdPercent,
+                            todayIso = todayIso
+                        )
+                    } else null
+                    val bunkText = if (subSummary == null || subSummary.totalConducted == 0) {
+                        "Attendance --% • Target ${activeSem.attendanceThresholdPercent}%"
+                    } else {
+                        val pctStr = String.format(Locale.US, "%.1f%%", subSummary.percentage)
+                        val action = when {
+                            subSummary.isBelowThreshold && subSummary.lecturesNeededToRecover == Int.MAX_VALUE -> "100% target missed"
+                            subSummary.isBelowThreshold -> "Attend next ${subSummary.lecturesNeededToRecover} to recover"
+                            subSummary.skippableLectures == 0 -> "0 skips left (at target)"
+                            else -> "Can skip ${subSummary.skippableLectures} lecture${if (subSummary.skippableLectures == 1) "" else "s"}"
+                        }
+                        "$pctStr (${subSummary.attended}/${subSummary.totalConducted}) • $action"
+                    }
+                    val bunkColor = when {
+                        subSummary == null || subSummary.totalConducted == 0 -> Color.parseColor("#475569")
+                        subSummary.isBelowThreshold -> Color.parseColor("#C6383F")
+                        subSummary.isNearThreshold -> Color.parseColor("#B86B11")
+                        else -> Color.parseColor("#1A7F55")
                     }
                     val locationParts = listOf(lec.room, lec.building).filter { it.isNotBlank() }
                     val loc = when {
@@ -142,7 +173,9 @@ private class AgendaRemoteViewsFactory(
                             statusLabel = statusLabel,
                             statusColor = statusColor,
                             dayLabel = dayBadge(today),
-                            subjectColor = parseColor(subject?.colorHex ?: "#6FB1EC")
+                            subjectColor = parseColor(subject?.colorHex ?: "#6FB1EC"),
+                            smartBunkText = bunkText,
+                            smartBunkColor = bunkColor
                         )
                     )
                 }
@@ -293,6 +326,8 @@ private class AgendaRemoteViewsFactory(
                     setTextViewText(R.id.lecture_location_text, item.locationText)
                     setTextViewText(R.id.lecture_status_text, item.statusLabel)
                     setTextColor(R.id.lecture_status_text, item.statusColor)
+                    setTextViewText(R.id.lecture_smart_bunk_text, item.smartBunkText)
+                    setTextColor(R.id.lecture_smart_bunk_text, item.smartBunkColor)
                     val fillIntent = Intent().apply {
                         putExtra(MainActivity.EXTRA_OPEN_LECTURE_ID, item.lectureId)
                         putExtra(MainActivity.EXTRA_OPEN_LECTURE_DATE, item.dateIso)

@@ -12,6 +12,7 @@ import io.github.impostor343.luma.domain.BackupManager
 import io.github.impostor343.luma.domain.CollegeImportParser
 import io.github.impostor343.luma.domain.DataIntegrityReport
 import io.github.impostor343.luma.domain.ImportedSemesterPayload
+import io.github.impostor343.luma.reminders.PostLectureAttendanceManager
 import io.github.impostor343.luma.reminders.ReminderScheduler
 import io.github.impostor343.luma.sync.BytewiseCurriculumCatalog
 import io.github.impostor343.luma.sync.BytewiseCurriculumIndex
@@ -80,6 +81,14 @@ class LumaRepository(private val context: Context) {
     val mascotStatesFlow: Flow<List<MascotDailyStateEntity>> = db.mascotStateDao().observeRecent()
     val mascotAlarmFlow = combine(db.mascotStateDao().observeRecent(), db.alarmDao().observeOutcomes()) { m, o -> m to o }
     val bytewiseSyncEventsFlow: Flow<List<BytewiseSyncEventLogEntity>> = db.bytewiseSyncDao().observeRecentEvents()
+    val subjectChaptersFlow: Flow<List<SubjectChapterEntity>> = db.studyVaultDao().observeAllChapters()
+    val chapterMaterialsFlow: Flow<List<ChapterMaterialEntity>> = db.studyVaultDao().observeAllMaterials()
+    val subjectQuestionsFlow: Flow<List<SubjectQuestionEntity>> = db.studyVaultDao().observeAllQuestions()
+    val revisionSessionsFlow: Flow<List<RevisionSessionEntity>> = db.studyVaultDao().observeAllRevisionSessions()
+    val personalTopListsFlow: Flow<List<PersonalTopListEntity>> = db.personalTopListDao().observeAllLists()
+    val personalTopListItemsFlow: Flow<List<PersonalTopListItemEntity>> = db.personalTopListDao().observeAllItems()
+    val examPlansFlow: Flow<List<ExamPlanEntity>> = db.examPlanDao().observeAllPlans()
+    val examPlanItemsFlow: Flow<List<ExamPlanItemEntity>> = db.examPlanDao().observeAllItems()
 
     suspend fun ensureDefaultCategoryReminders() {
         val existing = db.reminderRuleDao().getAllSnapshot().filter { it.eventId == null }
@@ -284,11 +293,13 @@ class LumaRepository(private val context: Context) {
         if (shouldActivate) {
             db.collegeDao().setActiveSemester(semester.id)
         }
+        PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun switchActiveSemester(semesterId: String) {
         db.collegeDao().setActiveSemester(semesterId)
+        PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
@@ -298,6 +309,7 @@ class LumaRepository(private val context: Context) {
             val next = db.collegeDao().getSemestersSnapshot().firstOrNull { !it.isArchived && it.id != semester.id }
             if (next != null) db.collegeDao().setActiveSemester(next.id)
         }
+        PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
@@ -311,16 +323,20 @@ class LumaRepository(private val context: Context) {
         db.collegeDao().deleteLecturesForSubject(subjectId)
         db.resultsDao().deleteInternalForSubject(subjectId)
         db.collegeDao().deleteSubject(subjectId)
+        PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun upsertLecture(lecture: TimetableLectureEntity) {
         db.collegeDao().upsertLecture(lecture)
+        PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun deleteLecture(lectureId: String) {
         db.collegeDao().deleteLecture(lectureId)
+        PostLectureAttendanceManager.cancelLectureAlarm(appContext, lectureId)
+        PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
@@ -372,6 +388,7 @@ class LumaRepository(private val context: Context) {
                 }
             )
         )
+        PostLectureAttendanceManager.dismissNotification(appContext, lectureId, dateIso)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
@@ -406,6 +423,7 @@ class LumaRepository(private val context: Context) {
             ReminderScheduler.scheduleForEvent(appContext, evt, rules)
         }
 
+        PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
         return Triple(mat.subjectsToUpsert.size, mat.lecturesToInsert.size, mat.eventsToInsert.size)
     }
@@ -612,5 +630,152 @@ class LumaRepository(private val context: Context) {
         return rules.map {
             it.copy(id = "rem_${UUID.randomUUID().toString().take(8)}")
         }
+    }
+
+    // ---- Manual Subject-Wise Attendance ----
+
+    suspend fun updateSubjectManualAttendance(
+        subject: SubjectEntity,
+        manualAttended: Int,
+        manualAbsent: Int,
+        manualOverride: Boolean
+    ) {
+        val updated = subject.copy(
+            manualAttended = manualAttended.coerceAtLeast(0),
+            manualAbsent = manualAbsent.coerceAtLeast(0),
+            manualOverride = manualOverride
+        )
+        db.collegeDao().upsertSubject(updated)
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
+    // ---- Subject Study Vault (Chapters, PDFs/Materials, Question Bank, Revision Sessions) ----
+
+    suspend fun saveSubjectChapter(chapter: SubjectChapterEntity) {
+        db.studyVaultDao().upsertChapter(chapter.copy(updatedAt = System.currentTimeMillis()))
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
+    suspend fun deleteSubjectChapter(chapterId: String) {
+        db.studyVaultDao().deleteChapter(chapterId)
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
+    suspend fun saveChapterMaterial(material: ChapterMaterialEntity) {
+        db.studyVaultDao().upsertMaterial(material)
+    }
+
+    suspend fun deleteChapterMaterial(materialId: String) {
+        db.studyVaultDao().deleteMaterial(materialId)
+    }
+
+    suspend fun saveSubjectQuestion(question: SubjectQuestionEntity) {
+        db.studyVaultDao().upsertQuestion(question.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteSubjectQuestion(questionId: String) {
+        db.studyVaultDao().deleteQuestion(questionId)
+    }
+
+    suspend fun logRevisionSession(
+        subjectId: String?,
+        examEventId: String?,
+        chapterId: String?,
+        durationMinutes: Int,
+        dateIso: String,
+        alsoLogFreestyleStudy: Boolean = true,
+        sessionTitle: String = "Exam Revision"
+    ) {
+        val mins = durationMinutes.coerceAtLeast(1)
+        val now = System.currentTimeMillis()
+        db.studyVaultDao().upsertRevisionSession(
+            RevisionSessionEntity(
+                id = "rev_sess_${UUID.randomUUID().toString().take(10)}",
+                subjectId = subjectId,
+                examEventId = examEventId,
+                chapterId = chapterId,
+                durationMinutes = mins,
+                dateIso = dateIso,
+                completedAt = now
+            )
+        )
+        if (alsoLogFreestyleStudy) {
+            db.freestyleLogDao().upsert(
+                FreestyleLogEntity(
+                    id = "free_rev_${UUID.randomUUID().toString().take(8)}",
+                    activityType = io.github.impostor343.luma.data.model.FreestyleActivityType.LEARNING.name,
+                    title = sessionTitle,
+                    notes = "Logged via Exam Revision Mode",
+                    startedAt = now - mins * 60_000L,
+                    endedAt = now,
+                    durationMinutes = mins,
+                    dateIso = dateIso
+                )
+            )
+        }
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
+    // ---- Personal Top Lists (Reviews) ----
+
+    suspend fun savePersonalTopList(list: PersonalTopListEntity) {
+        db.personalTopListDao().upsertList(list.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun deletePersonalTopList(listId: String) {
+        db.personalTopListDao().deleteItemsForList(listId)
+        db.personalTopListDao().deleteList(listId)
+    }
+
+    suspend fun savePersonalTopListItem(item: PersonalTopListItemEntity) {
+        db.personalTopListDao().upsertItem(item)
+    }
+
+    suspend fun deletePersonalTopListItem(itemId: String) {
+        db.personalTopListDao().deleteItem(itemId)
+    }
+
+    suspend fun reorderPersonalTopListItems(listId: String, orderedIds: List<String>) {
+        val current = db.personalTopListDao().getItemsForListSnapshot(listId).associateBy { it.id }
+        val updated = orderedIds.mapIndexedNotNull { idx, id ->
+            current[id]?.copy(rankOrder = idx + 1)
+        }
+        if (updated.isNotEmpty()) {
+            db.personalTopListDao().upsertItems(updated)
+        }
+    }
+
+    // ---- Exam Planner (Checklists of Chapters & Practice/Revision Topics) ----
+
+    suspend fun saveExamPlan(plan: ExamPlanEntity, initialItems: List<ExamPlanItemEntity>? = null) {
+        val now = System.currentTimeMillis()
+        db.examPlanDao().upsertPlan(plan.copy(updatedAt = now))
+        if (!initialItems.isNullOrEmpty()) {
+            db.examPlanDao().upsertItems(initialItems.map { it.copy(planId = plan.id, updatedAt = now) })
+        }
+    }
+
+    suspend fun deleteExamPlan(planId: String) {
+        db.examPlanDao().deleteItemsForPlan(planId)
+        db.examPlanDao().deletePlan(planId)
+    }
+
+    suspend fun saveExamPlanItem(item: ExamPlanItemEntity) {
+        db.examPlanDao().upsertItem(item.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun saveExamPlanItems(items: List<ExamPlanItemEntity>) {
+        if (items.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            db.examPlanDao().upsertItems(items.map { it.copy(updatedAt = now) })
+        }
+    }
+
+    suspend fun deleteExamPlanItem(itemId: String) {
+        db.examPlanDao().deleteItem(itemId)
+    }
+
+    suspend fun setAllExamPlanItemsChecked(planId: String, checked: Boolean) {
+        db.examPlanDao().setAllCheckedForPlan(planId, checked, System.currentTimeMillis())
     }
 }

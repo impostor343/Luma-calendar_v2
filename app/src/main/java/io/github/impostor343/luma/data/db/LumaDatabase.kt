@@ -31,9 +31,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BytewiseOutboundEventEntity::class,
         DiaryEntryEntity::class,
         AlarmEntity::class,
-        AlarmOutcomeEntity::class
+        AlarmOutcomeEntity::class,
+        SubjectChapterEntity::class,
+        ChapterMaterialEntity::class,
+        SubjectQuestionEntity::class,
+        RevisionSessionEntity::class,
+        PersonalTopListEntity::class,
+        PersonalTopListItemEntity::class,
+        ExamPlanEntity::class,
+        ExamPlanItemEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = false
 )
 abstract class LumaDatabase : RoomDatabase() {
@@ -48,6 +56,9 @@ abstract class LumaDatabase : RoomDatabase() {
     abstract fun diaryDao(): DiaryDao
     abstract fun alarmDao(): AlarmDao
     abstract fun resultsDao(): ResultsDao
+    abstract fun studyVaultDao(): StudyVaultDao
+    abstract fun personalTopListDao(): PersonalTopListDao
+    abstract fun examPlanDao(): ExamPlanDao
 
     companion object {
         @Volatile
@@ -301,6 +312,167 @@ abstract class LumaDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds manual subject-wise attendance columns, Study Vault (chapters/materials/Q-bank/revision), and Personal Top Lists. */
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `manualAttended` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `manualAbsent` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `manualOverride` INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `subject_chapters` (
+                        `id` TEXT NOT NULL,
+                        `subjectId` TEXT NOT NULL,
+                        `chapterNumber` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `pdfUri` TEXT NOT NULL,
+                        `pdfTitle` TEXT NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `isRevised` INTEGER NOT NULL,
+                        `revisionCount` INTEGER NOT NULL,
+                        `lastRevisedAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_subject_chapters_subjectId` ON `subject_chapters` (`subjectId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `chapter_materials` (
+                        `id` TEXT NOT NULL,
+                        `subjectId` TEXT NOT NULL,
+                        `chapterId` TEXT,
+                        `title` TEXT NOT NULL,
+                        `materialType` TEXT NOT NULL,
+                        `uri` TEXT NOT NULL,
+                        `contentText` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_chapter_materials_subjectId` ON `chapter_materials` (`subjectId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_chapter_materials_chapterId` ON `chapter_materials` (`chapterId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `subject_questions` (
+                        `id` TEXT NOT NULL,
+                        `subjectId` TEXT NOT NULL,
+                        `chapterId` TEXT,
+                        `question` TEXT NOT NULL,
+                        `answer` TEXT NOT NULL,
+                        `difficulty` TEXT NOT NULL,
+                        `isImportant` INTEGER NOT NULL,
+                        `isRevised` INTEGER NOT NULL,
+                        `tagsCsv` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_subject_questions_subjectId` ON `subject_questions` (`subjectId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_subject_questions_chapterId` ON `subject_questions` (`chapterId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `revision_sessions` (
+                        `id` TEXT NOT NULL,
+                        `subjectId` TEXT,
+                        `examEventId` TEXT,
+                        `chapterId` TEXT,
+                        `durationMinutes` INTEGER NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `completedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_revision_sessions_subjectId` ON `revision_sessions` (`subjectId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_revision_sessions_examEventId` ON `revision_sessions` (`examEventId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_revision_sessions_dateIso` ON `revision_sessions` (`dateIso`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `personal_top_lists` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `categoryScope` TEXT NOT NULL,
+                        `moodTag` TEXT NOT NULL,
+                        `accentHex` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `personal_top_list_items` (
+                        `id` TEXT NOT NULL,
+                        `listId` TEXT NOT NULL,
+                        `rankOrder` INTEGER NOT NULL,
+                        `itemType` TEXT NOT NULL,
+                        `refId` TEXT,
+                        `title` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `rating` REAL NOT NULL,
+                        `coverUri` TEXT,
+                        `addedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_personal_top_list_items_listId` ON `personal_top_list_items` (`listId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `exam_plans` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `subjectId` TEXT,
+                        `examDateIso` TEXT,
+                        `timeLimitLabel` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exam_plans_subjectId` ON `exam_plans` (`subjectId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `exam_plan_items` (
+                        `id` TEXT NOT NULL,
+                        `planId` TEXT NOT NULL,
+                        `itemType` TEXT NOT NULL,
+                        `subjectId` TEXT,
+                        `chapterId` TEXT,
+                        `title` TEXT NOT NULL,
+                        `isChecked` INTEGER NOT NULL,
+                        `tagsCsv` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exam_plan_items_planId` ON `exam_plan_items` (`planId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exam_plan_items_subjectId` ON `exam_plan_items` (`subjectId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exam_plan_items_chapterId` ON `exam_plan_items` (`chapterId`)")
+            }
+        }
+
         fun getInstance(context: Context): LumaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -308,7 +480,7 @@ abstract class LumaDatabase : RoomDatabase() {
                     LumaDatabase::class.java,
                     "luma_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
                     .build()
                     .also { INSTANCE = it }
             }

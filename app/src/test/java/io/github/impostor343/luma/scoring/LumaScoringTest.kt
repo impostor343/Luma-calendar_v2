@@ -307,4 +307,49 @@ class LumaScoringTest {
         )!!
         assertEquals(-5.0, s.pointsBySource["Missed Bytewise"]!!, 0.01)
     }
+
+    // ---- Monthly Wrap analytics ----
+
+    @Test fun monthlyWrapSplitsEarnedAndSpentPointsWithMinutesAndImprovementCards() {
+        val studyEvent = CalendarEventEntity(
+            id = "e_study",
+            title = "OS Revision",
+            category = "READING",
+            dateIso = past,
+            startTimeMinutes = m(9),
+            endTimeMinutes = m(11),
+            isCompleted = true,
+            createdAt = at(past, 8)
+        )
+        val skippedEvent = CalendarEventEntity(
+            id = "e_skip",
+            title = "Skipped Lab",
+            category = "COLLEGE_LECTURE",
+            dateIso = past,
+            startTimeMinutes = m(14),
+            endTimeMinutes = m(16),
+            isCompleted = false,
+            createdAt = at(past, 8)
+        )
+        val wraps = LumaScoringInput.allMonths(
+            todayIso = past,
+            nowMinute = m(23, 59),
+            events = listOf(studyEvent, skippedEvent),
+            freestyle = emptyList(),
+            completions = emptyList(),
+            zone = utc
+        )
+        assertEquals(1, wraps.size)
+        val wrap = wraps.first()
+        assertEquals("2026-11", wrap.yearMonth)
+        assertTrue("Earned sources should contain Planned: Study", wrap.earnedSources.any { it.source == "Planned: Study" && it.minutes == 120 && it.points > 0 })
+        assertTrue("Spent sources should contain Skipped plan", wrap.spentSources.any { it.source == "Skipped plan" && it.minutes == 120 && it.points < 0 })
+        assertTrue("Spent sources should contain Blank time", wrap.spentSources.any { it.source == "Blank time" && it.points < 0 })
+        assertTrue(wrap.totalEarnedPoints > 0.0)
+        assertTrue(wrap.totalSpentPoints > 0.0)
+        assertEquals(1, wrap.dailyScores.size)
+        assertTrue(wrap.blockBreakdown.isNotEmpty())
+        assertTrue("Improvement cards should include actionable missions", wrap.improvementCards.isNotEmpty())
+        assertTrue(wrap.personaTitle.isNotBlank())
+    }
 }

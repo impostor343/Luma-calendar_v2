@@ -18,6 +18,38 @@ import kotlin.math.roundToInt
 /** One sleep. wakeMs is null while the user is still asleep. */
 data class SleepRecord(val startMs: Long, val wakeMs: Long?)
 
+/** Breakdown of one scoring source (earned OR spent/deducted) across a month. */
+data class WrapSourceMetric(
+    val source: String,
+    val points: Double,
+    val minutes: Int,
+    val daysPresent: Int,
+    val isGain: Boolean,
+    val sharePercent: Int
+)
+
+/** Average performance for one 3-hour daily block across the month. */
+data class WrapBlockMetric(
+    val blockIndex: Int,
+    val label: String,
+    val shortLabel: String,
+    val avgPercent: Int,
+    val daysTracked: Int
+)
+
+/** Structured, actionable improvement mission for the Monthly Wrap Action Lab. */
+data class WrapImprovementCard(
+    val id: String,
+    val title: String,
+    val category: String,
+    val priority: String,
+    val metricBadge: String,
+    val insight: String,
+    val actionPlan: String,
+    val recoverablePoints: Int,
+    val potentialBoostPercent: Int
+)
+
 /** One month's wrap. */
 data class MonthWrap(
     val yearMonth: String,
@@ -28,7 +60,19 @@ data class MonthWrap(
     val bestDay: DayScore?,
     val worstDay: DayScore?,
     val daysAtOrAbove70: Int,
-    val suggestions: List<String>
+    val suggestions: List<String>,
+    val previousPercent: Int? = null,
+    val dailyScores: List<DayScore> = emptyList(),
+    val minutesBySource: Map<String, Int> = emptyMap(),
+    val earnedSources: List<WrapSourceMetric> = emptyList(),
+    val spentSources: List<WrapSourceMetric> = emptyList(),
+    val totalEarnedPoints: Double = 0.0,
+    val totalSpentPoints: Double = 0.0,
+    val longestStrongStreak: Int = 0,
+    val blockBreakdown: List<WrapBlockMetric> = emptyList(),
+    val improvementCards: List<WrapImprovementCard> = emptyList(),
+    val personaTitle: String = "",
+    val personaSubtitle: String = ""
 )
 
 /**
@@ -347,17 +391,96 @@ object LumaScoringInput {
         val percent = LumaScoring.monthPercent(days, null)
 
         val pointsBySource = mutableMapOf<String, Double>()
+        val minutesBySource = mutableMapOf<String, Int>()
+        val daysPresentBySource = mutableMapOf<String, Int>()
+
         days.forEach { d ->
             d.pointsBySource.forEach { (source, points) ->
                 pointsBySource[source] = (pointsBySource[source] ?: 0.0) + points
+                daysPresentBySource[source] = (daysPresentBySource[source] ?: 0) + 1
+            }
+            d.minutesBySource.forEach { (source, mins) ->
+                minutesBySource[source] = (minutesBySource[source] ?: 0) + mins
             }
         }
 
+        val earnedRaw = pointsBySource.entries.filter { it.value > 0.0 }.sortedByDescending { it.value }
+        val spentRaw = pointsBySource.entries.filter { it.value < 0.0 }.sortedBy { it.value }
+        val totalEarned = earnedRaw.sumOf { it.value }
+        val totalSpent = spentRaw.sumOf { -it.value }
+
+        val earnedSources = earnedRaw.map { (src, pts) ->
+            val share = if (totalEarned > 0.0) ((pts / totalEarned) * 100.0).roundToInt().coerceIn(1, 100) else 0
+            WrapSourceMetric(
+                source = src,
+                points = pts,
+                minutes = minutesBySource[src] ?: 0,
+                daysPresent = daysPresentBySource[src] ?: 0,
+                isGain = true,
+                sharePercent = share
+            )
+        }
+        val spentSources = spentRaw.map { (src, pts) ->
+            val mag = -pts
+            val share = if (totalSpent > 0.0) ((mag / totalSpent) * 100.0).roundToInt().coerceIn(1, 100) else 0
+            WrapSourceMetric(
+                source = src,
+                points = pts,
+                minutes = minutesBySource[src] ?: 0,
+                daysPresent = daysPresentBySource[src] ?: 0,
+                isGain = false,
+                sharePercent = share
+            )
+        }
+
+        val blockShortLabels = listOf("12-3a", "3-6a", "6-9a", "9-12p", "12-3p", "3-6p", "6-9p", "9-12a")
         val blockAverage = mutableMapOf<Int, Double>()
+        val blockBreakdown = mutableListOf<WrapBlockMetric>()
         LumaScoring.BLOCKS.indices.forEach { idx ->
             val values = days.flatMap { d -> d.blocks.filter { it.index == idx }.map { it.percent.toDouble() } }
-            if (values.isNotEmpty()) blockAverage[idx] = values.average()
+            if (values.isNotEmpty()) {
+                val avg = values.average()
+                blockAverage[idx] = avg
+                blockBreakdown += WrapBlockMetric(
+                    blockIndex = idx,
+                    label = LumaScoring.blockLabel(idx),
+                    shortLabel = blockShortLabels.getOrElse(idx) { "B${idx + 1}" },
+                    avgPercent = avg.roundToInt(),
+                    daysTracked = values.size
+                )
+            }
         }
+
+        var longestStreak = 0
+        var currentStreak = 0
+        days.forEach { d ->
+            if ((d.percent ?: 0) >= 70) {
+                currentStreak++
+                if (currentStreak > longestStreak) longestStreak = currentStreak
+            } else {
+                currentStreak = 0
+            }
+        }
+
+        val daysAt70 = days.count { (it.percent ?: 0) >= 70 }
+        val cards = buildImprovementCards(
+            days = days,
+            pointsBySource = pointsBySource,
+            minutesBySource = minutesBySource,
+            percent = percent,
+            previousPercent = previousPercent,
+            blockBreakdown = blockBreakdown,
+            daysAt70 = daysAt70
+        )
+        val (personaTitle, personaSubtitle) = resolvePersona(
+            percent = percent,
+            previousPercent = previousPercent,
+            daysScored = days.size,
+            daysAt70 = daysAt70,
+            longestStreak = longestStreak,
+            earnedSources = earnedSources,
+            blockBreakdown = blockBreakdown
+        )
 
         return MonthWrap(
             yearMonth = month.toString(),
@@ -366,52 +489,213 @@ object LumaScoringInput {
             pointsBySource = pointsBySource,
             bestDay = days.maxByOrNull { it.percent ?: -1 },
             worstDay = days.minByOrNull { it.percent ?: 101 },
-            daysAtOrAbove70 = days.count { (it.percent ?: 0) >= 70 },
-            suggestions = suggestions(days, pointsBySource, percent, previousPercent, blockAverage)
+            daysAtOrAbove70 = daysAt70,
+            suggestions = cards.take(3).map { "${it.title}: ${it.insight}" },
+            previousPercent = previousPercent,
+            dailyScores = days,
+            minutesBySource = minutesBySource,
+            earnedSources = earnedSources,
+            spentSources = spentSources,
+            totalEarnedPoints = totalEarned,
+            totalSpentPoints = totalSpent,
+            longestStrongStreak = longestStreak,
+            blockBreakdown = blockBreakdown,
+            improvementCards = cards,
+            personaTitle = personaTitle,
+            personaSubtitle = personaSubtitle
         )
     }
 
-    private fun suggestions(
-        days: List<DayScore>,
-        pointsBySource: Map<String, Double>,
+    private fun resolvePersona(
         percent: Int?,
         previousPercent: Int?,
-        blockAverage: Map<Int, Double>
-    ): List<String> {
+        daysScored: Int,
+        daysAt70: Int,
+        longestStreak: Int,
+        earnedSources: List<WrapSourceMetric>,
+        blockBreakdown: List<WrapBlockMetric>
+    ): Pair<String, String> {
+        val p = percent ?: return "Fresh Canvas" to "Log your first blocks to unlock your monthly rhythm."
+        val delta = if (previousPercent != null) p - previousPercent else 0
+        val peakBlock = blockBreakdown.maxByOrNull { it.avgPercent }
+        val topEarn = earnedSources.firstOrNull()?.source
+
+        return when {
+            p >= 85 && longestStreak >= 5 ->
+                "Peak Performer" to "Elite consistency with a $longestStreak-day streak at 70%+."
+            delta >= 8 ->
+                "Comeback Surge" to "Up +$delta% over last month — your new routine is compounding."
+            peakBlock != null && peakBlock.blockIndex in listOf(6, 7, 0) && p >= 65 ->
+                "Night Owl Finisher" to "You do your sharpest work during ${peakBlock.label} (${peakBlock.avgPercent}%)."
+            peakBlock != null && peakBlock.blockIndex in listOf(2, 3) && p >= 65 ->
+                "Morning Architect" to "Strong starts in ${peakBlock.label} (${peakBlock.avgPercent}%) set your pace."
+            p >= 70 ->
+                "Steady Builder" to "$daysAt70 of $daysScored days hit 70%+" + (topEarn?.let { " led by $it." } ?: ".")
+            p >= 50 ->
+                "Momentum Seeker" to "Solid foundation — plugging your top point leaks unlocks 75%+."
+            else ->
+                "Reset & Rebuild" to "A few small habit tweaks next month can lift your score rapidly."
+        }
+    }
+
+    private fun buildImprovementCards(
+        days: List<DayScore>,
+        pointsBySource: Map<String, Double>,
+        minutesBySource: Map<String, Int>,
+        percent: Int?,
+        previousPercent: Int?,
+        blockBreakdown: List<WrapBlockMetric>,
+        daysAt70: Int
+    ): List<WrapImprovementCard> {
         val n = days.size
-        val tips = mutableListOf<String>()
+        val cards = mutableListOf<WrapImprovementCard>()
         if (n > 0) {
             val skipped = pointsBySource[SKIPPED_SOURCE] ?: 0.0
-            if (skipped <= -15) {
-                tips += "You skipped planned items worth %d points this month. Finish planned items or remove them from the plan."
-                    .format(-skipped.roundToInt())
+            if (skipped <= -10) {
+                val loss = (-skipped).roundToInt()
+                val hrs = ((minutesBySource[SKIPPED_SOURCE] ?: 0) / 60.0)
+                cards += WrapImprovementCard(
+                    id = "fix_skipped",
+                    title = "Trim Over-Planned Slots",
+                    category = "Schedule",
+                    priority = "HIGH IMPACT",
+                    metricBadge = "-$loss pts · ${"%.1f".format(hrs)}h skipped",
+                    insight = "Unfinished planned blocks cost $loss points this month.",
+                    actionPlan = "Plan 20% fewer blocks per day and move incomplete tasks before their end time instead of letting them expire.",
+                    recoverablePoints = loss,
+                    potentialBoostPercent = (loss / (n * 4.0)).roundToInt().coerceIn(3, 14)
+                )
             }
+
+            val missedBw = pointsBySource[BYTEWISE_MISSED_SOURCE] ?: 0.0
+            if (missedBw <= -5) {
+                val loss = (-missedBw).roundToInt()
+                val count = (loss / 5).coerceAtLeast(1)
+                cards += WrapImprovementCard(
+                    id = "fix_bytewise",
+                    title = "Protect Bytewise Sessions",
+                    category = "Study",
+                    priority = "HIGH IMPACT",
+                    metricBadge = "-$loss pts · ~$count missed",
+                    insight = "Missed planned Bytewise sessions deducted $loss points.",
+                    actionPlan = "Lock a fixed 45-minute daily slot in your strongest energy block for Bytewise so sessions never slip past midnight.",
+                    recoverablePoints = loss,
+                    potentialBoostPercent = (loss / (n * 3.5)).roundToInt().coerceIn(2, 10)
+                )
+            }
+
+            val blank = pointsBySource[BLANK_SOURCE] ?: 0.0
+            if (blank <= -20) {
+                val loss = (-blank).roundToInt()
+                val hrs = (minutesBySource[BLANK_SOURCE] ?: 0) / 60
+                cards += WrapImprovementCard(
+                    id = "fix_blank",
+                    title = "Reclaim Untracked Hours",
+                    category = "Tracking",
+                    priority = "QUICK WIN",
+                    metricBadge = "-$loss pts · ${hrs}h blank",
+                    insight = "Untracked waking hours quietly drained $loss points across the month.",
+                    actionPlan = "Log quick Freestyle entries (Study, Personal, or Break) whenever you switch activities — even a 15-min log closes a blank hour.",
+                    recoverablePoints = (loss * 0.6).roundToInt().coerceAtLeast(10),
+                    potentialBoostPercent = (loss / (n * 5.0)).roundToInt().coerceIn(3, 12)
+                )
+            }
+
+            val wasted = pointsBySource["Wasted"] ?: 0.0
+            if (wasted <= -10) {
+                val loss = (-wasted).roundToInt()
+                val hrs = ((minutesBySource["Wasted"] ?: 0) / 60.0)
+                cards += WrapImprovementCard(
+                    id = "fix_wasted",
+                    title = "Swap Scroll Drains",
+                    category = "Focus",
+                    priority = "HIGH IMPACT",
+                    metricBadge = "-$loss pts · ${"%.1f".format(hrs)}h drain",
+                    insight = "Doomscrolling, social media, and idle sessions cost $loss points.",
+                    actionPlan = "Replace your first 30 minutes of scrolling with a timed 25-minute Revision Mode sprint or a planned leisure block.",
+                    recoverablePoints = loss,
+                    potentialBoostPercent = (loss / (n * 3.5)).roundToInt().coerceIn(3, 14)
+                )
+            }
+
             val oversleep = pointsBySource[OVERSLEEP_SOURCE] ?: 0.0
             if (oversleep <= -4) {
-                tips += "Oversleeping cost %d points this month. Wake up within 8 hours.".format(-oversleep.roundToInt())
+                val loss = (-oversleep).roundToInt()
+                val hrs = (minutesBySource[OVERSLEEP_SOURCE] ?: 0) / 60
+                cards += WrapImprovementCard(
+                    id = "fix_oversleep",
+                    title = "Cap Sleep at 8 Hours",
+                    category = "Sleep",
+                    priority = "QUICK WIN",
+                    metricBadge = "-$loss pts · ${hrs}h over",
+                    insight = "Sleeping past the 8-hour window cost $loss points this month.",
+                    actionPlan = "Set your morning alarm 7h 45m after starting Sleep Tracker so you keep the full 35% head-start bonus with zero penalty.",
+                    recoverablePoints = loss,
+                    potentialBoostPercent = (loss / (n * 4.0)).roundToInt().coerceIn(2, 8)
+                )
             }
-            val blank = pointsBySource[BLANK_SOURCE] ?: 0.0
-            if (blank <= -30) {
-                tips += "Blank hours cost %d points this month. Record what you do in those hours.".format(-blank.roundToInt())
+
+            val weakest = blockBreakdown.minByOrNull { it.avgPercent }
+            val strongest = blockBreakdown.maxByOrNull { it.avgPercent }
+            if (weakest != null && weakest.avgPercent < 65) {
+                cards += WrapImprovementCard(
+                    id = "fix_weak_block",
+                    title = "Lift Your Energy Dip",
+                    category = "Energy Peak",
+                    priority = "ENERGY FIX",
+                    metricBadge = "${weakest.shortLabel} · ${weakest.avgPercent}% avg",
+                    insight = "${weakest.label} was your lowest block at ${weakest.avgPercent}% (vs ${strongest?.avgPercent ?: 0}% at your peak).",
+                    actionPlan = "Anchor one light, easy-win planned task or chapter revision inside ${weakest.label} to raise your daily floor.",
+                    recoverablePoints = ((70 - weakest.avgPercent) * 0.4 * n).roundToInt().coerceAtLeast(15),
+                    potentialBoostPercent = ((70 - weakest.avgPercent) / 8.0).roundToInt().coerceIn(2, 9)
+                )
             }
-            val wasted = pointsBySource["Wasted"] ?: 0.0
-            if (wasted <= -20) {
-                tips += "Wasted time cost %d points this month. Replace doomscrolling with a planned item.".format(-wasted.roundToInt())
-            }
-            blockAverage.minByOrNull { it.value }?.let { (idx, avg) ->
-                tips += "Your weakest block was ${LumaScoring.blockLabel(idx)} (average %d%%). Plan a focused item there."
-                    .format(avg.roundToInt())
-            }
-            val daysAt70 = days.count { (it.percent ?: 0) >= 70 }
+
             if (n >= 4 && daysAt70 * 2 < n) {
-                tips += "Only %d of %d days reached 70%%. Aim for a strong block every day.".format(daysAt70, n)
+                cards += WrapImprovementCard(
+                    id = "fix_consistency",
+                    title = "Build a 3-Day 70% Anchor",
+                    category = "Consistency",
+                    priority = "STREAK BOOST",
+                    metricBadge = "$daysAt70/$n days ≥ 70%",
+                    insight = "Less than half of your scored days reached the 70% Happy band.",
+                    actionPlan = "Pick one non-negotiable 1-hour focus block every afternoon; hitting 70% three days in a row builds momentum fast.",
+                    recoverablePoints = (n * 10),
+                    potentialBoostPercent = 6
+                )
             }
+
             if (percent != null && previousPercent != null && percent > previousPercent) {
-                tips += "Up %d points on last month. Keep the routine that worked.".format(percent - previousPercent)
+                val gain = percent - previousPercent
+                cards += WrapImprovementCard(
+                    id = "keep_momentum",
+                    title = "Double Down on What Worked",
+                    category = "Momentum",
+                    priority = "KEEP GOING",
+                    metricBadge = "+$gain% vs last month",
+                    insight = "You climbed +$gain% compared to last month — your current rhythm is paying off.",
+                    actionPlan = "Keep protecting ${strongest?.label ?: "your strongest block"} and carry your top habits into next month.",
+                    recoverablePoints = 0,
+                    potentialBoostPercent = 3
+                )
             }
         }
-        if (tips.isEmpty()) tips += "No major gaps this month. Keep the same routine."
-        return tips.take(3)
+
+        if (cards.isEmpty()) {
+            cards += WrapImprovementCard(
+                id = "steady_excellence",
+                title = "Maintain Your Winning Rhythm",
+                category = "Momentum",
+                priority = "KEEP GOING",
+                metricBadge = "${percent ?: 0}% avg",
+                insight = "No major point leaks detected this month — your tracking and execution stayed balanced.",
+                actionPlan = "Challenge yourself with a longer 70%+ streak or add a daily Exam Planner revision target.",
+                recoverablePoints = 0,
+                potentialBoostPercent = 2
+            )
+        }
+
+        return cards.sortedByDescending { it.recoverablePoints }.take(5)
     }
 
     private fun localDateAndMinute(ms: Long, zone: ZoneId): Pair<String, Int> {

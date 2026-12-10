@@ -10,6 +10,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ScheduleSend
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,10 +46,15 @@ import io.github.impostor343.luma.data.model.*
 import io.github.impostor343.luma.data.prefs.CustomStore
 import io.github.impostor343.luma.data.prefs.QuoteMode
 import io.github.impostor343.luma.diagnostics.CrashReporter
+import io.github.impostor343.luma.domain.AutoBackupManager
 import io.github.impostor343.luma.domain.LumaTime
+import io.github.impostor343.luma.reminders.PostLectureAttendanceManager
 import io.github.impostor343.luma.scoring.LumaScoring
 import io.github.impostor343.luma.scoring.MascotRules
 import io.github.impostor343.luma.scoring.PointRules
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Calendar
 import io.github.impostor343.luma.ui.LumaUiState
 import io.github.impostor343.luma.ui.components.LumaCard
 import io.github.impostor343.luma.ui.components.LumaDivider
@@ -65,6 +74,7 @@ import io.github.impostor343.luma.ui.theme.categoryColor
 import io.github.impostor343.luma.ui.theme.parseHexColor
 import io.github.impostor343.luma.ui.theme.previewTextStyleFor
 import io.github.impostor343.luma.ui.theme.refinedAccentTriple
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -1027,7 +1037,9 @@ internal fun CollegeModuleSubScreen(
     val context = LocalContext.current
     val settings = state.settings
     val ext = LocalLumaColors.current
+    val scope = rememberCoroutineScope()
     var labelDraft by remember(settings.collegeCustomLabel) { mutableStateOf(settings.collegeCustomLabel) }
+    var promptCfg by remember { mutableStateOf(PostLectureAttendanceManager.loadConfig(context)) }
     val tones = remember { io.github.impostor343.luma.reminders.AlarmPlayer.listTones(context) }
     var showBwAlarmPicker by remember { mutableStateOf(false) }
     val currentToneTitle = remember(tones, settings.bytewiseDefaultAlarmToneUri) {
@@ -1106,6 +1118,89 @@ internal fun CollegeModuleSubScreen(
                         KeyValueMonoRow("Subjects / Weekly Lectures", "${state.activeSubjects.size} / ${state.activeLectures.size}")
                     }
                 }
+            }
+        }
+
+        item {
+            LumaCard {
+                SettingsSectionHeading(
+                    icon = Icons.Rounded.NotificationsActive,
+                    title = "Post-Lecture Quick Attendance"
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Sends a silent, gentle notification right when a scheduled lecture ends with direct Attended, Absent, and Cancelled buttons in the notification shade.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    title = "Enable Post-Lecture Prompt",
+                    subtitle = if (promptCfg.enabled) {
+                        if (state.activeLectures.isEmpty()) "Enabled — add lectures to your timetable to arm prompts"
+                        else "${state.activeLectures.size} weekly lecture prompt(s) armed"
+                    } else "Off — mark attendance manually in app or widget",
+                    checked = promptCfg.enabled,
+                    onCheckedChange = { enabled ->
+                        promptCfg = PostLectureAttendanceManager.updateConfig(context, enabled = enabled)
+                        scope.launch {
+                            val count = withContext(Dispatchers.IO) {
+                                PostLectureAttendanceManager.rescheduleAll(context)
+                            }
+                            onShowMessage(
+                                if (enabled) "Armed $count post-lecture prompt(s)."
+                                else "Post-lecture prompts turned off."
+                            )
+                        }
+                    }
+                )
+                SettingsSwitchRow(
+                    title = "Respect Quiet Hours",
+                    subtitle = "Skip post-lecture prompts during your Quiet Hours window",
+                    checked = promptCfg.respectQuietHours,
+                    onCheckedChange = { respect ->
+                        promptCfg = PostLectureAttendanceManager.updateConfig(context, respectQuietHours = respect)
+                    }
+                )
+
+                Spacer(Modifier.height(8.dp))
+                Text("Prompt Timing After Lecture Ends", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf(0 to "At End", 2 to "+2 min", 5 to "+5 min", 10 to "+10 min")) { (mins, label) ->
+                        LumaFilterPill(
+                            label = label,
+                            selected = promptCfg.delayMinutes == mins,
+                            onClick = {
+                                promptCfg = PostLectureAttendanceManager.updateConfig(context, delayMinutes = mins)
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        PostLectureAttendanceManager.rescheduleAll(context)
+                                    }
+                                    onShowMessage("Post-lecture prompt timing set to $label.")
+                                }
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                LumaTonalButton(
+                    text = "Send Test Attendance Notification",
+                    icon = Icons.Rounded.MarkChatRead,
+                    onClick = {
+                        scope.launch {
+                            val sent = withContext(Dispatchers.IO) {
+                                PostLectureAttendanceManager.sendTestPrompt(context)
+                            }
+                            onShowMessage(
+                                if (sent) "Test attendance prompt sent to your notification shade."
+                                else "Enable notification permission in Android Settings first."
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -1531,8 +1626,33 @@ internal fun PrivacyBackupSubScreen(
     onBack: () -> Unit,
     onExportClick: () -> Unit,
     onRestoreClick: () -> Unit,
-    onRunIntegrityCheck: () -> Unit
+    onRunIntegrityCheck: () -> Unit,
+    onShowMessage: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val ext = LocalLumaColors.current
+    val scope = rememberCoroutineScope()
+    var autoCfg by remember { mutableStateOf(AutoBackupManager.loadConfig(context)) }
+    var runningAutoBackup by remember { mutableStateOf(false) }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            autoCfg = AutoBackupManager.updateSchedule(
+                context = context,
+                treeUri = uri.toString()
+            )
+            onShowMessage("Auto-backup folder saved.")
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
@@ -1553,10 +1673,168 @@ internal fun PrivacyBackupSubScreen(
 
         item {
             LumaCard {
-                SettingsSectionHeading(icon = Icons.Rounded.Save, title = "Local JSON Backup & Integrity")
+                SettingsSectionHeading(icon = Icons.AutoMirrored.Rounded.ScheduleSend, title = "Scheduled Weekly Auto-Backup")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Export a complete local JSON snapshot of your events, college data, reviews, series, and diary—or restore safely anytime.",
+                    text = "Automatically saves a full JSON backup every week and deletes the previous auto-backup file once the new one succeeds.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    title = "Enable Weekly Auto-Backup",
+                    subtitle = if (autoCfg.enabled) {
+                        "Every ${AutoBackupManager.dayOfWeekShortLabel(autoCfg.dayOfWeek)} at " +
+                            String.format(Locale.US, "%02d:%02d", autoCfg.hour, autoCfg.minute)
+                    } else "Off — turn on for automatic weekly backups",
+                    checked = autoCfg.enabled,
+                    onCheckedChange = { enabled ->
+                        autoCfg = AutoBackupManager.updateSchedule(
+                            context = context,
+                            enabled = enabled
+                        )
+                        onShowMessage(if (enabled) "Weekly auto-backup scheduled." else "Weekly auto-backup paused.")
+                    }
+                )
+
+                Spacer(Modifier.height(8.dp))
+                Text("Backup Day", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                val weekDays = listOf(
+                    Calendar.SUNDAY,
+                    Calendar.MONDAY,
+                    Calendar.TUESDAY,
+                    Calendar.WEDNESDAY,
+                    Calendar.THURSDAY,
+                    Calendar.FRIDAY,
+                    Calendar.SATURDAY
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(weekDays) { dow ->
+                        LumaFilterPill(
+                            label = AutoBackupManager.dayOfWeekShortLabel(dow),
+                            selected = autoCfg.dayOfWeek == dow,
+                            onClick = {
+                                autoCfg = AutoBackupManager.updateSchedule(
+                                    context = context,
+                                    dayOfWeek = dow
+                                )
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            TimePickerDialog(
+                                context,
+                                { _, h, m ->
+                                    autoCfg = AutoBackupManager.updateSchedule(
+                                        context = context,
+                                        hour = h,
+                                        minute = m
+                                    )
+                                },
+                                autoCfg.hour,
+                                autoCfg.minute,
+                                DateFormat.is24HourFormat(context)
+                            ).show()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(String.format(Locale.US, "Time %02d:%02d", autoCfg.hour, autoCfg.minute))
+                    }
+                    OutlinedButton(
+                        onClick = { folderPicker.launch(null) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (autoCfg.treeUri.isBlank()) "Pick Folder" else "Change Folder", maxLines = 1)
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ext.cardSoftBg,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        KeyValueMonoRow(
+                            "Destination",
+                            if (autoCfg.treeUri.isBlank()) "App Backups Folder" else "Custom Folder (SAF)"
+                        )
+                        KeyValueMonoRow(
+                            "Retention",
+                            "Latest 1 file (deletes previous)"
+                        )
+                        if (autoCfg.lastFileName.isNotBlank()) {
+                            KeyValueMonoRow("Last File", autoCfg.lastFileName)
+                        }
+                        if (autoCfg.lastStatus.isNotBlank()) {
+                            Text(
+                                text = autoCfg.lastStatus,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    LumaTonalButton(
+                        text = if (runningAutoBackup) "Backing up..." else "Run Auto-Backup Now",
+                        icon = Icons.Rounded.Backup,
+                        onClick = {
+                            if (!runningAutoBackup) {
+                                runningAutoBackup = true
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        AutoBackupManager.runAutoBackupNow(context)
+                                    }
+                                    autoCfg = AutoBackupManager.loadConfig(context)
+                                    runningAutoBackup = false
+                                    res.onSuccess { onShowMessage(it) }
+                                        .onFailure { onShowMessage("Auto-backup failed: ${it.message}") }
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (autoCfg.treeUri.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                autoCfg = AutoBackupManager.updateSchedule(
+                                    context = context,
+                                    treeUri = ""
+                                )
+                                onShowMessage("Reset to App Backups Folder.")
+                            }
+                        ) { Text("Reset Folder") }
+                    }
+                }
+            }
+        }
+
+        item {
+            LumaCard {
+                SettingsSectionHeading(icon = Icons.Rounded.Save, title = "Manual Local JSON Backup & Integrity")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Export a complete local JSON snapshot of your events, college data, Study Vault, Exam Plans, reviews, series, top lists, and diary—or restore safely anytime.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

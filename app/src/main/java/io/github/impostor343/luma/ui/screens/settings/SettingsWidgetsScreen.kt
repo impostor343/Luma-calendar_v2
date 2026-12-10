@@ -48,6 +48,7 @@ import io.github.impostor343.luma.ui.theme.MonoFontFamily
 import io.github.impostor343.luma.widgets.AgendaWidgetProvider
 import io.github.impostor343.luma.widgets.MascotWidgetProvider
 import io.github.impostor343.luma.widgets.MonthlyCalendarWidgetProvider
+import io.github.impostor343.luma.widgets.NextClassExamWidgetProvider
 import io.github.impostor343.luma.widgets.QuoteBlendPalette
 import io.github.impostor343.luma.widgets.QuoteFontStyle
 import io.github.impostor343.luma.widgets.QuoteLayoutStyle
@@ -107,7 +108,12 @@ fun SettingsWidgetsScreen(
             appWidgetMgr.getAppWidgetIds(ComponentName(context, QuoteWidgetProvider::class.java)).size
         }.getOrDefault(0)
     }
-    val totalPinned = mascotCount + calCount + agendaCount + quoteCount
+    val nextClassCount = remember(state.settings) {
+        runCatching {
+            appWidgetMgr.getAppWidgetIds(ComponentName(context, NextClassExamWidgetProvider::class.java)).size
+        }.getOrDefault(0)
+    }
+    val totalPinned = mascotCount + calCount + agendaCount + quoteCount + nextClassCount
 
     var quoteStyle by remember { mutableStateOf(QuoteWidgetRenderer.loadStyle(context)) }
     var previewQuote by remember { mutableStateOf(QuoteWidgetProvider.resolveCurrentQuote(context)) }
@@ -174,12 +180,13 @@ fun SettingsWidgetsScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    WidgetCountTile("Companion", mascotCount, Modifier.weight(1f))
-                    WidgetCountTile("Calendar", calCount, Modifier.weight(1f))
+                    WidgetCountTile("Mascot", mascotCount, Modifier.weight(1f))
+                    WidgetCountTile("Cal", calCount, Modifier.weight(1f))
                     WidgetCountTile("Agenda", agendaCount, Modifier.weight(1f))
                     WidgetCountTile("Quotes", quoteCount, Modifier.weight(1f))
+                    WidgetCountTile("Next", nextClassCount, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
                 LumaPrimaryButton(
@@ -838,6 +845,46 @@ fun SettingsWidgetsScreen(
                     LumaTonalButton(
                         text = "Pin Widget",
                         onClick = { pinWidget(QuoteWidgetProvider::class.java, "Wallpaper Quotes") },
+                        icon = Icons.Rounded.AddToHomeScreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 5. Next Class & Exam Countdown Widget (4×4)
+        item {
+            LumaCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    SettingsSectionHeading(icon = Icons.Rounded.School, title = "Next Class & Exams (4×4)")
+                    LumaPillBadge(label = "4×4", color = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Shows your next scheduled class with live room, countdown, and per-subject Smart Bunk skip count alongside your top 3 upcoming exams and chapter revision progress.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                LumaDivider()
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LumaSecondaryButton(
+                        text = "Refresh",
+                        onClick = onRefreshWidgets,
+                        icon = Icons.Rounded.Refresh,
+                        modifier = Modifier.weight(1f)
+                    )
+                    LumaTonalButton(
+                        text = "Pin 4×4 Widget",
+                        onClick = { pinWidget(NextClassExamWidgetProvider::class.java, "Next Class & Exams (4×4)") },
                         icon = Icons.Rounded.AddToHomeScreen,
                         modifier = Modifier.weight(1f)
                     )

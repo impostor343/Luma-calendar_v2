@@ -29,7 +29,10 @@ import java.util.Locale
 class AgendaWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        updateWidgets(context, appWidgetManager, appWidgetIds)
+        val pendingResult = goAsync()
+        updateWidgets(context, appWidgetManager, appWidgetIds) {
+            pendingResult.finish()
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -37,12 +40,14 @@ class AgendaWidgetProvider : AppWidgetProvider() {
         val prefs = LumaPreferences(context)
         when (intent.action) {
             ACTION_SELECT_COLLEGE -> {
+                val pendingResult = goAsync()
                 prefs.setWidgetPrefString(PREF_ACTIVE_SECTION, SECTION_COLLEGE)
-                refreshAllInstances(context)
+                refreshAllInstances(context) { pendingResult.finish() }
             }
             ACTION_SELECT_PERSONAL -> {
+                val pendingResult = goAsync()
                 prefs.setWidgetPrefString(PREF_ACTIVE_SECTION, SECTION_PERSONAL)
-                refreshAllInstances(context)
+                refreshAllInstances(context) { pendingResult.finish() }
             }
         }
     }
@@ -54,19 +59,29 @@ class AgendaWidgetProvider : AppWidgetProvider() {
         const val SECTION_COLLEGE = "COLLEGE"
         const val SECTION_PERSONAL = "PERSONAL"
 
-        private fun refreshAllInstances(context: Context) {
+        private fun refreshAllInstances(context: Context, onComplete: () -> Unit = {}) {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = mgr.getAppWidgetIds(ComponentName(context, AgendaWidgetProvider::class.java))
             if (ids.isNotEmpty()) {
-                updateWidgets(context, mgr, ids)
-                @Suppress("DEPRECATION")
-                mgr.notifyAppWidgetViewDataChanged(ids, R.id.agenda_list_view)
+                updateWidgets(context, mgr, ids) {
+                    @Suppress("DEPRECATION")
+                    mgr.notifyAppWidgetViewDataChanged(ids, R.id.agenda_list_view)
+                    onComplete()
+                }
+            } else {
+                onComplete()
             }
         }
 
-        fun updateWidgets(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        fun updateWidgets(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetIds: IntArray,
+            onComplete: () -> Unit = {}
+        ) {
             val appCtx = context.applicationContext
             CoroutineScope(Dispatchers.IO).launch {
+                try {
                 val prefs = LumaPreferences(appCtx)
                 val activeSection = prefs.getWidgetPrefString(PREF_ACTIVE_SECTION, SECTION_COLLEGE)
                 val isCollege = activeSection != SECTION_PERSONAL
@@ -76,8 +91,9 @@ class AgendaWidgetProvider : AppWidgetProvider() {
                 val now = LocalDate.now(io.github.impostor343.luma.domain.LumaTime.zone())
                 val todayIso = now.toString()
                 val summary = if (activeSemester != null) {
+                    val subjects = db.collegeDao().getSubjectsForSemester(activeSemester.id)
                     val records = db.collegeDao().getAttendanceForSemester(activeSemester.id)
-                    AttendanceCalculator.calculate(records, activeSemester.attendanceThresholdPercent, todayIso)
+                    AttendanceCalculator.calculateOverall(subjects, records, activeSemester.attendanceThresholdPercent, todayIso)
                 } else null
 
                 val collegeTabPi = PendingIntent.getBroadcast(
@@ -180,6 +196,9 @@ class AgendaWidgetProvider : AppWidgetProvider() {
                     rv.setPendingIntentTemplate(R.id.agenda_list_view, itemTemplatePi)
 
                     appWidgetManager.updateAppWidget(widgetId, rv)
+                }
+                } finally {
+                    onComplete()
                 }
             }
         }

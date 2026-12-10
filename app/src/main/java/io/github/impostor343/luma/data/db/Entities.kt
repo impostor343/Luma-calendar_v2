@@ -98,7 +98,10 @@ data class SubjectEntity(
     val defaultRoom: String = "",
     val defaultBuilding: String = "",
     val colorHex: String = "#6FB1EC",
-    val notes: String = ""
+    val notes: String = "",
+    @ColumnInfo(defaultValue = "0") val manualAttended: Int = 0,
+    @ColumnInfo(defaultValue = "0") val manualAbsent: Int = 0,
+    @ColumnInfo(defaultValue = "0") val manualOverride: Boolean = false
 )
 
 @Serializable

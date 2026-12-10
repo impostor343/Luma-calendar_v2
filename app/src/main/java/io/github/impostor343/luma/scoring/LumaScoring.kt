@@ -32,7 +32,9 @@ data class DayScore(
     val percent: Int?,
     val blocks: List<BlockScore>,
     /** Points by source for this day, before the per-block cap. */
-    val pointsBySource: Map<String, Double>
+    val pointsBySource: Map<String, Double>,
+    /** Active minutes attributed to each source for this day. */
+    val minutesBySource: Map<String, Int> = emptyMap()
 )
 
 enum class Face { CELEBRATE, HAPPY, NEUTRAL, SAD, CRYING, PANIC, SLEEPY, ANGRY }
@@ -93,6 +95,7 @@ object LumaScoring {
 
         val blocks = mutableListOf<BlockScore>()
         val pointsBySource = mutableMapOf<String, Double>()
+        val minutesBySource = mutableMapOf<String, Int>()
 
         BLOCKS.forEachIndexed { index, (start, end) ->
             if (now <= start) return@forEachIndexed
@@ -108,6 +111,7 @@ object LumaScoring {
                 val points = item.pointsPerHour * counted / 60.0
                 itemPoints += points
                 pointsBySource[item.source] = (pointsBySource[item.source] ?: 0.0) + points
+                minutesBySource[item.source] = (minutesBySource[item.source] ?: 0) + counted
             }
 
             val headStart = BLOCK_POINTS * HEAD_START_PERCENT / 100.0 *
@@ -117,7 +121,7 @@ object LumaScoring {
         }
 
         val percent = if (blocks.isEmpty()) null else blocks.map { it.points }.average().roundToInt()
-        return DayScore(dateIso, percent, blocks, pointsBySource)
+        return DayScore(dateIso, percent, blocks, pointsBySource, minutesBySource)
     }
 
     /** Face for a percentage. The cut-offs are editable inside the app (see MascotRules). */

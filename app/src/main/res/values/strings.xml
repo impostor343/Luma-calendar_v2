@@ -16,9 +16,15 @@
     <string name="widget_agenda_desc">Toggle between live College lectures &amp; attendance and Personal tasks</string>
     <string name="widget_quote_label">Luma Quotes</string>
     <string name="widget_quote_desc">Transparent wallpaper quotes with outlined multi-color blended typography</string>
+    <string name="widget_next_class_exam_label">Luma Next Class &amp; Exams (4×4)</string>
+    <string name="widget_next_class_exam_desc">4×4 card with your next lecture, Smart Bunk attendance skip count, and exam countdowns</string>
     <string name="notification_channel_reminders">Luma Reminders</string>
     <string name="notification_channel_flash">Luma Flash Interruptions</string>
+    <string name="notification_channel_attendance">Post-Lecture Attendance</string>
     <string name="action_mark_done">Mark Done</string>
     <string name="action_snooze">Snooze 10m</string>
     <string name="action_dismiss">Dismiss</string>
+    <string name="action_attended">Attended</string>
+    <string name="action_absent">Absent</string>
+    <string name="action_cancelled">Cancelled</string>
 </resources>

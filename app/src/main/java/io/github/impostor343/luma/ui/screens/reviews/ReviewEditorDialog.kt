@@ -340,8 +340,41 @@ fun ReviewEditorDialog(
 
                     if (isMedia) {
                         OutlinedTextField(value = genre, onValueChange = { genre = it }, label = { Text("Genre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = emotionalReaction, onValueChange = { emotionalReaction = it }, label = { Text("Emotional Reaction") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Text("Mood / Vibe (tap to tag)", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(REVIEW_MOOD_PRESETS) { mood ->
+                                val selected = emotionalReaction.contains(mood, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        val parts = emotionalReaction.split(",").map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
+                                        val existingIdx = parts.indexOfFirst { it.equals(mood, ignoreCase = true) }
+                                        if (existingIdx >= 0) parts.removeAt(existingIdx) else parts.add(mood)
+                                        emotionalReaction = parts.joinToString(", ")
+                                    },
+                                    label = { Text(mood) }
+                                )
+                            }
+                        }
+                        OutlinedTextField(value = emotionalReaction, onValueChange = { emotionalReaction = it }, label = { Text("Emotional Reaction / Mood") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = favouriteMoments, onValueChange = { favouriteMoments = it }, label = { Text("Favourite Moments") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
+                    } else if (!isExam) {
+                        Text("Mood / Vibe (optional)", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(REVIEW_MOOD_PRESETS) { mood ->
+                                val selected = emotionalReaction.contains(mood, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        val parts = emotionalReaction.split(",").map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
+                                        val existingIdx = parts.indexOfFirst { it.equals(mood, ignoreCase = true) }
+                                        if (existingIdx >= 0) parts.removeAt(existingIdx) else parts.add(mood)
+                                        emotionalReaction = parts.joinToString(", ")
+                                    },
+                                    label = { Text(mood) }
+                                )
+                            }
+                        }
                     }
 
                     if (isExam) {

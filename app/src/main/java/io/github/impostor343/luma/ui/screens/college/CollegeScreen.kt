@@ -29,11 +29,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.impostor343.luma.data.db.CalendarEventEntity
+import io.github.impostor343.luma.data.db.ChapterMaterialEntity
+import io.github.impostor343.luma.data.db.ExamPlanEntity
+import io.github.impostor343.luma.data.db.ExamPlanItemEntity
+import io.github.impostor343.luma.data.db.RevisionSessionEntity
 import io.github.impostor343.luma.data.db.SemesterEntity
+import io.github.impostor343.luma.data.db.SubjectChapterEntity
 import io.github.impostor343.luma.data.db.SubjectEntity
+import io.github.impostor343.luma.data.db.SubjectQuestionEntity
 import io.github.impostor343.luma.data.db.TimetableLectureEntity
 import io.github.impostor343.luma.data.model.AttendanceStatus
 import io.github.impostor343.luma.data.model.EventCategory
+import io.github.impostor343.luma.domain.AttendanceCalculator
 import io.github.impostor343.luma.domain.ImportedSemesterPayload
 import io.github.impostor343.luma.ui.LumaUiState
 import io.github.impostor343.luma.ui.components.*
@@ -48,7 +55,7 @@ import java.util.Locale
 private enum class CollegeSubTab(val label: String) {
     TIMETABLE("Timetable"),
     SUBJECTS("Attendance"),
-    EXAMS("Exams & Tasks"),
+    EXAMS("Exams & Planner"),
     RESULTS("Results"),
     AI_IMPORT("AI Import")
 }
@@ -66,7 +73,30 @@ fun CollegeScreen(
     onOpenLecture: (String, String) -> Unit,
     onAddCollegeEvent: () -> Unit,
     onOpenEvent: (CalendarEventEntity) -> Unit,
-    onConfirmImport: (ImportedSemesterPayload, SemesterEntity?) -> Unit
+    onConfirmImport: (ImportedSemesterPayload, SemesterEntity?) -> Unit,
+    chapters: List<SubjectChapterEntity> = emptyList(),
+    materials: List<ChapterMaterialEntity> = emptyList(),
+    questions: List<SubjectQuestionEntity> = emptyList(),
+    revisionSessions: List<RevisionSessionEntity> = emptyList(),
+    examPlans: List<ExamPlanEntity> = emptyList(),
+    examPlanItems: List<ExamPlanItemEntity> = emptyList(),
+    onUpdateManualAttendance: (SubjectEntity, Int, Int, Boolean) -> Unit = { _, _, _, _ -> },
+    onQuickAdjustAttendance: (SubjectEntity, Int, Int) -> Unit = { _, _, _ -> },
+    onSaveChapter: (SubjectChapterEntity) -> Unit = {},
+    onToggleChapterRevised: (SubjectChapterEntity) -> Unit = {},
+    onDeleteChapter: (String) -> Unit = {},
+    onSaveMaterial: (ChapterMaterialEntity) -> Unit = {},
+    onDeleteMaterial: (String) -> Unit = {},
+    onSaveQuestion: (SubjectQuestionEntity) -> Unit = {},
+    onDeleteQuestion: (String) -> Unit = {},
+    onLogRevisionSession: (String?, String?, String?, Int, String) -> Unit = { _, _, _, _, _ -> },
+    onSaveExamPlan: (ExamPlanEntity, List<ExamPlanItemEntity>?) -> Unit = { _, _ -> },
+    onDeleteExamPlan: (String) -> Unit = {},
+    onSaveExamPlanItem: (ExamPlanItemEntity) -> Unit = {},
+    onSaveExamPlanItems: (List<ExamPlanItemEntity>) -> Unit = {},
+    onDeleteExamPlanItem: (String) -> Unit = {},
+    onSetAllExamPlanItemsChecked: (String, Boolean) -> Unit = { _, _ -> },
+    onShowMessage: (String) -> Unit = {}
 ) {
     val today = remember(state.todayIso) { LocalDate.parse(state.todayIso) }
     var activeSubTab by remember { mutableStateOf(CollegeSubTab.TIMETABLE) }
@@ -76,6 +106,21 @@ fun CollegeScreen(
     var showSubjectDialog by remember { mutableStateOf(false) }
     var editingLecture by remember { mutableStateOf<TimetableLectureEntity?>(null) }
     var showLectureDialog by remember { mutableStateOf(false) }
+
+    // Study Vault, Manual Attendance, Smart Bunk Simulator, Exam Revision Mode, Exam Planner state
+    var openVaultSubjectId by remember { mutableStateOf<String?>(null) }
+    var openVaultInitialTab by remember { mutableStateOf(SubjectVaultTab.CHAPTERS) }
+    var openVaultChapterFilter by remember { mutableStateOf<String?>(null) }
+    var manualAttSubject by remember { mutableStateOf<SubjectEntity?>(null) }
+    var simulateSkipTomorrow by remember { mutableStateOf(false) }
+
+    var revisionExam by remember { mutableStateOf<CalendarEventEntity?>(null) }
+    var revisionSubject by remember { mutableStateOf<SubjectEntity?>(null) }
+    var showRevisionDialog by remember { mutableStateOf(false) }
+
+    var openExamPlanId by remember { mutableStateOf<String?>(null) }
+    var editingExamPlan by remember { mutableStateOf<ExamPlanEntity?>(null) }
+    var showExamPlanEditor by remember { mutableStateOf(false) }
 
     val ext = LocalLumaColors.current
     val reducedMotion = rememberReducedMotion()
@@ -97,6 +142,110 @@ fun CollegeScreen(
             val cat = EventCategory.fromNameOrDefault(evt.category)
             cat.isCollegeRelated && (activeSemester == null || evt.semesterId == null || evt.semesterId == activeSemester.id)
         }.sortedBy { it.dateIso }
+    }
+    val threshold = activeSemester?.attendanceThresholdPercent ?: 70
+
+    // Full-screen Subject Study Vault overlay (takes precedence even when opened from Exam Planner)
+    val openVaultSubject = openVaultSubjectId?.let { subjectsById[it] }
+    if (openVaultSubject != null) {
+        val vaultSummary = state.subjectAttendances.firstOrNull { it.subject.id == openVaultSubject.id }?.summary
+            ?: AttendanceCalculator.calculateForSubject(openVaultSubject, state.activeAttendance, threshold, state.todayIso)
+        val loggedAtt = state.activeAttendance.count {
+            it.subjectId == openVaultSubject.id && it.status == AttendanceStatus.ATTENDED.name
+        }
+        val loggedAbs = state.activeAttendance.count {
+            it.subjectId == openVaultSubject.id && it.status == AttendanceStatus.ABSENT.name
+        }
+        SubjectStudyVaultScreen(
+            subject = openVaultSubject,
+            attendanceSummary = vaultSummary,
+            loggedAttended = loggedAtt,
+            loggedAbsent = loggedAbs,
+            chapters = chapters.filter { it.subjectId == openVaultSubject.id },
+            materials = materials.filter { it.subjectId == openVaultSubject.id },
+            questions = questions.filter { it.subjectId == openVaultSubject.id },
+            onBack = {
+                openVaultSubjectId = null
+                openVaultInitialTab = SubjectVaultTab.CHAPTERS
+                openVaultChapterFilter = null
+            },
+            onUpdateManualAttendance = onUpdateManualAttendance,
+            onQuickAdjustAttendance = onQuickAdjustAttendance,
+            onSaveChapter = onSaveChapter,
+            onToggleChapterRevised = onToggleChapterRevised,
+            onDeleteChapter = onDeleteChapter,
+            onSaveMaterial = onSaveMaterial,
+            onDeleteMaterial = onDeleteMaterial,
+            onSaveQuestion = onSaveQuestion,
+            onDeleteQuestion = onDeleteQuestion,
+            onShowMessage = onShowMessage,
+            initialTab = openVaultInitialTab,
+            initialChapterIdFilter = openVaultChapterFilter
+        )
+        return
+    }
+
+    // Full-screen Exam Plan Detail screen
+    val openExamPlan = openExamPlanId?.let { id -> examPlans.firstOrNull { it.id == id } }
+    if (openExamPlan != null) {
+        ExamPlanDetailScreen(
+            plan = openExamPlan,
+            planItems = examPlanItems.filter { it.planId == openExamPlan.id },
+            todayIso = state.todayIso,
+            subjects = state.activeSubjects,
+            allChapters = chapters,
+            allMaterials = materials,
+            allQuestions = questions,
+            onBack = { openExamPlanId = null },
+            onEditPlan = {
+                editingExamPlan = openExamPlan
+                showExamPlanEditor = true
+            },
+            onSavePlanItem = onSaveExamPlanItem,
+            onSavePlanItems = onSaveExamPlanItems,
+            onDeletePlanItem = onDeleteExamPlanItem,
+            onSetAllChecked = onSetAllExamPlanItemsChecked,
+            onOpenSubjectVault = { subId, tab, chapId ->
+                openVaultSubjectId = subId
+                openVaultInitialTab = tab
+                openVaultChapterFilter = chapId
+            },
+            onSaveQuestion = onSaveQuestion,
+            onStartRevision = { sub ->
+                revisionExam = null
+                revisionSubject = sub
+                showRevisionDialog = true
+            },
+            onShowMessage = onShowMessage
+        )
+        if (showExamPlanEditor) {
+            ExamPlanEditorDialog(
+                initial = editingExamPlan,
+                todayIso = state.todayIso,
+                subjects = state.activeSubjects,
+                allChapters = chapters,
+                onDismiss = { showExamPlanEditor = false },
+                onSave = { plan, items ->
+                    onSaveExamPlan(plan, items)
+                    showExamPlanEditor = false
+                }
+            )
+        }
+        if (showRevisionDialog) {
+            ExamRevisionModeDialog(
+                exam = revisionExam,
+                initialSubject = revisionSubject,
+                subjects = state.activeSubjects,
+                allChapters = chapters,
+                allQuestions = questions,
+                onDismiss = { showRevisionDialog = false },
+                onToggleChapterRevised = onToggleChapterRevised,
+                onToggleQuestionRevised = { q -> onSaveQuestion(q.copy(isRevised = !q.isRevised)) },
+                onLogRevisionSession = onLogRevisionSession,
+                onShowMessage = onShowMessage
+            )
+        }
+        return
     }
 
     LazyColumn(
@@ -598,9 +747,136 @@ fun CollegeScreen(
             }
 
             CollegeSubTab.SUBJECTS -> {
+                // Smart Bunk "What if I skip tomorrow?" interactive simulator
+                if (state.activeSubjects.isNotEmpty() && state.activeLectures.isNotEmpty()) {
+                    item(key = "smart_bunk_simulator") {
+                        val tomorrow = remember(today) { today.plusDays(1) }
+                        val tomorrowDow = tomorrow.dayOfWeek.value
+                        val skipPlan = remember(
+                            state.activeSubjects,
+                            state.activeLectures,
+                            state.activeAttendance,
+                            threshold,
+                            today,
+                            tomorrow
+                        ) {
+                            AttendanceCalculator.simulateSkipDay(
+                                subjects = state.activeSubjects,
+                                records = state.activeAttendance,
+                                lectures = state.activeLectures,
+                                thresholdPercent = threshold,
+                                today = today,
+                                targetDate = tomorrow
+                            )
+                        }
+                        LumaCard(contentPadding = PaddingValues(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "SMART BUNK PLANNER",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "What if I skip ${fullWeekdayName(tomorrowDow)}?",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (skipPlan.totalScheduledLectures == 0) {
+                                            "No lectures scheduled tomorrow."
+                                        } else {
+                                            "${skipPlan.totalScheduledLectures} lecture(s) scheduled tomorrow"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = simulateSkipTomorrow,
+                                    onCheckedChange = { simulateSkipTomorrow = it }
+                                )
+                            }
+
+                            if (simulateSkipTomorrow && skipPlan.totalScheduledLectures > 0) {
+                                Spacer(Modifier.height(10.dp))
+                                LumaDivider()
+                                Spacer(Modifier.height(10.dp))
+                                val simColor = if (skipPlan.isSafeToSkipAll) ext.success else ext.danger
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (skipPlan.isSafeToSkipAll) "Safe to skip tomorrow" else "Skipping drops below $threshold%",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = simColor
+                                    )
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "%.1f%% → %.1f%%",
+                                            skipPlan.overallBefore.percentage,
+                                            skipPlan.overallAfter.percentage
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFontFamily),
+                                        fontWeight = FontWeight.Bold,
+                                        color = simColor
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    skipPlan.subjectImpacts.forEach { impact ->
+                                        val impactColor = if (!impact.after.isBelowThreshold) ext.success else ext.danger
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = impactColor.copy(alpha = 0.09f),
+                                            border = BorderStroke(1.dp, impactColor.copy(alpha = 0.30f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "${impact.subject.name} (-${impact.lecturesSkipped})",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    text = String.format(
+                                                        Locale.US,
+                                                        "%.1f%% → %.1f%%",
+                                                        impact.before.percentage,
+                                                        impact.after.percentage
+                                                    ),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = impactColor
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item(key = "subjects_header") {
                     SectionHeader(
-                        title = "Subject-wise Attendance",
+                        title = "Subjects, Smart Bunk & Study Vault",
                         actionLabel = if (activeSemester != null) "+ Add Subject" else null,
                         onAction = {
                             if (activeSemester != null) {
@@ -635,7 +911,18 @@ fun CollegeScreen(
                             s.isNearThreshold -> ext.warning
                             else -> ext.success
                         }
-                        LumaCard {
+                        val subChaptersCount = chapters.count { it.subjectId == item.subject.id }
+                        val subQCount = questions.count { it.subjectId == item.subject.id }
+
+                        LumaCard(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable {
+                                    openVaultSubjectId = item.subject.id
+                                    openVaultInitialTab = SubjectVaultTab.CHAPTERS
+                                    openVaultChapterFilter = null
+                                }
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -671,7 +958,7 @@ fun CollegeScreen(
                                 }
                                 Text(
                                     text = if (s.totalConducted == 0) "--%" else String.format(Locale.US, "%.1f%%", s.percentage),
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
                                     fontWeight = FontWeight.Bold,
                                     color = barColor
                                 )
@@ -685,10 +972,47 @@ fun CollegeScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Attended ${s.attended} / ${s.totalConducted} • Absent ${s.absent} • ${s.explanation}",
+                                text = "Attended ${s.attended} / ${s.totalConducted} • Absent ${s.absent}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = AttendanceCalculator.smartBunkActionText(s),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = barColor
+                            )
+
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                LumaTonalButton(
+                                    text = if (subChaptersCount > 0 || subQCount > 0) {
+                                        "Vault (${subChaptersCount}ch • ${subQCount}Q)"
+                                    } else {
+                                        "Chapters & Q-Bank"
+                                    },
+                                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                    onClick = {
+                                        openVaultSubjectId = item.subject.id
+                                        openVaultInitialTab = SubjectVaultTab.CHAPTERS
+                                        openVaultChapterFilter = null
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedButton(
+                                    onClick = { manualAttSubject = item.subject },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Rounded.EditCalendar, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Manual")
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
@@ -733,58 +1057,161 @@ fun CollegeScreen(
             }
 
             CollegeSubTab.EXAMS -> {
-                item(key = "college_exams_header") {
+                // 1. Exam Planner (Custom Checklists of Chapters & Practice/Revision Topics)
+                item(key = "exam_planner_header") {
                     SectionHeader(
-                        title = "Exams, Assignments & Holidays",
-                        actionLabel = "+ Add",
-                        onAction = onAddCollegeEvent
+                        title = "Exam Planner Checklists",
+                        actionLabel = "+ New Plan",
+                        onAction = {
+                            editingExamPlan = null
+                            showExamPlanEditor = true
+                        }
                     )
                 }
-                if (collegeEvents.isEmpty()) {
+                if (examPlans.isEmpty()) {
+                    item(key = "exam_planner_empty") {
+                        LumaCard(contentPadding = PaddingValues(14.dp)) {
+                            Text(
+                                text = "Plan your syllabus by exam",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Create an exam plan with optional date or time limit, select all chapters or pick manually, add Practice/Revision tags, and tap any item to open its Notes & Question Bank.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            LumaPrimaryButton(
+                                text = "Create Exam Plan",
+                                icon = Icons.Rounded.Checklist,
+                                onClick = {
+                                    editingExamPlan = null
+                                    showExamPlanEditor = true
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    items(examPlans, key = { "plan_${it.id}" }) { plan ->
+                        ExamPlanOverviewCard(
+                            plan = plan,
+                            items = examPlanItems.filter { it.planId == plan.id },
+                            todayIso = state.todayIso,
+                            subjectsById = subjectsById,
+                            onOpen = { openExamPlanId = plan.id },
+                            onEdit = {
+                                editingExamPlan = plan
+                                showExamPlanEditor = true
+                            },
+                            onDelete = { onDeleteExamPlan(plan.id) }
+                        )
+                    }
+                }
+
+                // 2. Exam Countdown & Revision Mode
+                val examEvents = collegeEvents.filter { it.category == EventCategory.COLLEGE_EXAM.name }
+                val otherCollegeEvents = collegeEvents.filter { it.category != EventCategory.COLLEGE_EXAM.name }
+
+                item(key = "college_exams_header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Exam Countdown & Revision",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LumaTonalButton(
+                                text = "Revision Mode",
+                                icon = Icons.Rounded.Timer,
+                                onClick = {
+                                    revisionExam = examEvents.firstOrNull { !it.isCompleted && it.dateIso >= state.todayIso }
+                                    revisionSubject = revisionExam?.let { resolveSubjectForExam(it, state.activeSubjects) }
+                                        ?: state.activeSubjects.firstOrNull()
+                                    showRevisionDialog = true
+                                }
+                            )
+                            TextButton(onClick = onAddCollegeEvent) { Text("+ Add") }
+                        }
+                    }
+                }
+
+                if (examEvents.isEmpty() && otherCollegeEvents.isEmpty()) {
                     item(key = "college_exams_empty") {
                         LumaEmptyState(
-                            title = "No college exams or assignments yet",
-                            subtitle = "Add exams, assignments, or holidays here or import your academic calendar with AI Import.",
-                            actionLabel = "Add Item",
+                            title = "No scheduled exams or assignments yet",
+                            subtitle = "Add exam dates for live countdowns & widget tracking, or use Revision Mode anytime.",
+                            actionLabel = "Add Exam / Event",
                             onAction = onAddCollegeEvent,
                             icon = Icons.AutoMirrored.Rounded.Assignment
                         )
                     }
                 } else {
-                    items(collegeEvents, key = { it.id }) { evt ->
-                        val cat = EventCategory.fromNameOrDefault(evt.category)
-                        val catColor = categoryColor(evt.category, state.settings.customCategoryColors)
-                        LumaCard(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .clickable { onOpenEvent(evt) },
-                            contentPadding = PaddingValues(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                    items(examEvents, key = { it.id }) { examEvt ->
+                        ExamCountdownCard(
+                            exam = examEvt,
+                            todayIso = state.todayIso,
+                            subjects = state.activeSubjects,
+                            chapters = chapters,
+                            questions = questions,
+                            revisionSessions = revisionSessions,
+                            onOpenExam = { onOpenEvent(examEvt) },
+                            onStartRevision = { matchedSub ->
+                                revisionExam = examEvt
+                                revisionSubject = matchedSub ?: state.activeSubjects.firstOrNull()
+                                showRevisionDialog = true
+                            }
+                        )
+                    }
+
+                    if (otherCollegeEvents.isNotEmpty()) {
+                        item(key = "college_other_events_header") {
+                            SectionHeader(
+                                title = "Assignments & Holidays",
+                                actionLabel = "+ Add",
+                                onAction = onAddCollegeEvent
+                            )
+                        }
+                        items(otherCollegeEvents, key = { it.id }) { evt ->
+                            val cat = EventCategory.fromNameOrDefault(evt.category)
+                            val catColor = categoryColor(evt.category, state.settings.customCategoryColors)
+                            LumaCard(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { onOpenEvent(evt) },
+                                contentPadding = PaddingValues(14.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    CategoryPill(
-                                        label = cat.label,
-                                        color = catColor
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = evt.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "${evt.dateIso} • ${formatTimeRange(evt.startTimeMinutes, evt.endTimeMinutes)}" +
-                                            if (evt.location.isNotBlank()) " • ${evt.location}" else "",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (evt.isCompleted) {
-                                    Icon(Icons.Rounded.CheckCircle, contentDescription = "Completed", tint = ext.success)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        CategoryPill(
+                                            label = cat.label,
+                                            color = catColor
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = evt.title,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "${evt.dateIso} • ${formatTimeRange(evt.startTimeMinutes, evt.endTimeMinutes)}" +
+                                                if (evt.location.isNotBlank()) " • ${evt.location}" else "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (evt.isCompleted) {
+                                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Completed", tint = ext.success)
+                                    }
                                 }
                             }
                         }
@@ -846,6 +1273,55 @@ fun CollegeScreen(
             onSaveLecture = {
                 onSaveLecture(it)
                 showLectureDialog = false
+            }
+        )
+    }
+
+    manualAttSubject?.let { sub ->
+        val loggedAtt = state.activeAttendance.count {
+            it.subjectId == sub.id && it.status == AttendanceStatus.ATTENDED.name
+        }
+        val loggedAbs = state.activeAttendance.count {
+            it.subjectId == sub.id && it.status == AttendanceStatus.ABSENT.name
+        }
+        ManualSubjectAttendanceDialog(
+            subject = sub,
+            loggedAttended = loggedAtt,
+            loggedAbsent = loggedAbs,
+            thresholdPercent = threshold,
+            onDismiss = { manualAttSubject = null },
+            onSave = { att, abs, overrideMode ->
+                onUpdateManualAttendance(sub, att, abs, overrideMode)
+                manualAttSubject = null
+            }
+        )
+    }
+
+    if (showRevisionDialog) {
+        ExamRevisionModeDialog(
+            exam = revisionExam,
+            initialSubject = revisionSubject,
+            subjects = state.activeSubjects,
+            allChapters = chapters,
+            allQuestions = questions,
+            onDismiss = { showRevisionDialog = false },
+            onToggleChapterRevised = onToggleChapterRevised,
+            onToggleQuestionRevised = { q -> onSaveQuestion(q.copy(isRevised = !q.isRevised)) },
+            onLogRevisionSession = onLogRevisionSession,
+            onShowMessage = onShowMessage
+        )
+    }
+
+    if (showExamPlanEditor) {
+        ExamPlanEditorDialog(
+            initial = editingExamPlan,
+            todayIso = state.todayIso,
+            subjects = state.activeSubjects,
+            allChapters = chapters,
+            onDismiss = { showExamPlanEditor = false },
+            onSave = { plan, items ->
+                onSaveExamPlan(plan, items)
+                showExamPlanEditor = false
             }
         )
     }
