@@ -145,12 +145,12 @@ class AgendaWidgetProvider : AppWidgetProvider() {
                         rv.setViewVisibility(R.id.agenda_college_stats, if (showBanner) View.VISIBLE else View.GONE)
                         if (showBanner && activeSemester != null && summary != null) {
                             rv.setTextViewText(R.id.agenda_semester_name, activeSemester.name)
-                            val pctStr = if (summary.totalConducted == 0) "--%" else
-                                String.format(Locale.US, "%.1f%%", summary.percentage)
+                            val pctStr = AttendanceCalculator.smartBunkBadge(summary)
                             rv.setTextViewText(R.id.agenda_attendance_pct, pctStr)
                             rv.setTextColor(
                                 R.id.agenda_attendance_pct,
                                 when {
+                                    summary.totalConducted == 0 -> Color.parseColor("#475569")
                                     summary.isBelowThreshold -> Color.parseColor("#C6383F")
                                     summary.isNearThreshold -> Color.parseColor("#B86B11")
                                     else -> Color.parseColor("#1A7F55")
@@ -162,14 +162,14 @@ class AgendaWidgetProvider : AppWidgetProvider() {
                             )
                             val skipLine = when {
                                 summary.totalConducted == 0 -> "Tap any lecture to mark attendance"
-                                summary.isBelowThreshold -> "Warning: Attend next ${summary.lecturesNeededToRecover} to recover"
-                                summary.isNearThreshold -> "Caution: ${summary.skippableLectures} skippable left"
-                                else -> "Can skip ${summary.skippableLectures} more lecture(s)"
+                                summary.isBelowThreshold -> "Warning: Attend next ${summary.lecturesNeededToRecover} lecture${if (summary.lecturesNeededToRecover == 1) "" else "s"} to recover"
+                                summary.skippableLectures == 0 -> "0 lectures can be skipped right now (at ${summary.thresholdPercent}%)"
+                                else -> "Can skip ${summary.skippableLectures} lecture${if (summary.skippableLectures == 1) "" else "s"} safely"
                             }
                             rv.setTextViewText(R.id.agenda_skippable_status, skipLine)
                             rv.setTextColor(
                                 R.id.agenda_skippable_status,
-                                if (summary.isBelowThreshold) Color.parseColor("#C6383F") else Color.parseColor("#1E5F9E")
+                                if (summary.isBelowThreshold) Color.parseColor("#C6383F") else Color.parseColor("#1A7F55")
                             )
                         } else {
                             rv.setTextViewText(R.id.agenda_semester_name, "No Active Semester")

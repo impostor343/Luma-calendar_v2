@@ -29,6 +29,7 @@ data class CalendarEventEntity(
     val semesterId: String? = null,
     val subjectId: String? = null,
     val colorHexOverride: String? = null,
+    @ColumnInfo(defaultValue = "''") val customTag: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -101,7 +102,8 @@ data class SubjectEntity(
     val notes: String = "",
     @ColumnInfo(defaultValue = "0") val manualAttended: Int = 0,
     @ColumnInfo(defaultValue = "0") val manualAbsent: Int = 0,
-    @ColumnInfo(defaultValue = "0") val manualOverride: Boolean = false
+    @ColumnInfo(defaultValue = "0") val manualOverride: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val initials: String = ""
 )
 
 @Serializable
@@ -119,6 +121,8 @@ data class TimetableLectureEntity(
     val endTimeMinutes: Int,
     val room: String = "",
     val building: String = "",
+    @ColumnInfo(defaultValue = "''") val floor: String = "",
+    @ColumnInfo(defaultValue = "'Lecture'") val tag: String = "Lecture",
     val teacher: String = "",
     val notes: String = ""
 )

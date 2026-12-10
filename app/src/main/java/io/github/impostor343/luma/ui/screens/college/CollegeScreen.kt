@@ -54,7 +54,7 @@ import java.util.Locale
 
 private enum class CollegeSubTab(val label: String) {
     TIMETABLE("Timetable"),
-    SUBJECTS("Attendance"),
+    SUBJECTS("Subjects"),
     EXAMS("Exams & Planner"),
     RESULTS("Results"),
     AI_IMPORT("AI Import")
@@ -86,8 +86,13 @@ fun CollegeScreen(
     onToggleChapterRevised: (SubjectChapterEntity) -> Unit = {},
     onDeleteChapter: (String) -> Unit = {},
     onSaveMaterial: (ChapterMaterialEntity) -> Unit = {},
+    onSaveMaterials: (List<ChapterMaterialEntity>) -> Unit = { list -> list.forEach(onSaveMaterial) },
     onDeleteMaterial: (String) -> Unit = {},
     onSaveQuestion: (SubjectQuestionEntity) -> Unit = {},
+    onImportQuestionBank: (List<SubjectChapterEntity>, List<SubjectQuestionEntity>) -> Unit = { chs, qs ->
+        chs.forEach(onSaveChapter)
+        qs.forEach(onSaveQuestion)
+    },
     onDeleteQuestion: (String) -> Unit = {},
     onLogRevisionSession: (String?, String?, String?, Int, String) -> Unit = { _, _, _, _, _ -> },
     onSaveExamPlan: (ExamPlanEntity, List<ExamPlanItemEntity>?) -> Unit = { _, _ -> },
@@ -96,6 +101,8 @@ fun CollegeScreen(
     onSaveExamPlanItems: (List<ExamPlanItemEntity>) -> Unit = {},
     onDeleteExamPlanItem: (String) -> Unit = {},
     onSetAllExamPlanItemsChecked: (String, Boolean) -> Unit = { _, _ -> },
+    openSubjectId: String? = null,
+    onOpenSubjectConsumed: () -> Unit = {},
     onShowMessage: (String) -> Unit = {}
 ) {
     val today = remember(state.todayIso) { LocalDate.parse(state.todayIso) }
@@ -145,11 +152,28 @@ fun CollegeScreen(
     }
     val threshold = activeSemester?.attendanceThresholdPercent ?: 70
 
+    LaunchedEffect(openSubjectId, state.activeSubjects) {
+        val targetId = openSubjectId ?: return@LaunchedEffect
+        if (state.activeSubjects.any { it.id == targetId }) {
+            activeSubTab = CollegeSubTab.SUBJECTS
+            openExamPlanId = null
+            openVaultSubjectId = targetId
+            openVaultInitialTab = SubjectVaultTab.CHAPTERS
+            openVaultChapterFilter = null
+            onOpenSubjectConsumed()
+        }
+    }
+
     // Full-screen Subject Study Vault overlay (takes precedence even when opened from Exam Planner)
     val openVaultSubject = openVaultSubjectId?.let { subjectsById[it] }
     if (openVaultSubject != null) {
         val vaultSummary = state.subjectAttendances.firstOrNull { it.subject.id == openVaultSubject.id }?.summary
-            ?: AttendanceCalculator.calculateForSubject(openVaultSubject, state.activeAttendance, threshold, state.todayIso)
+            ?: AttendanceCalculator.calculateForSubject(
+                openVaultSubject,
+                state.activeAttendance.filter { it.subjectId == openVaultSubject.id },
+                threshold,
+                state.todayIso
+            )
         val loggedAtt = state.activeAttendance.count {
             it.subjectId == openVaultSubject.id && it.status == AttendanceStatus.ATTENDED.name
         }
@@ -175,8 +199,10 @@ fun CollegeScreen(
             onToggleChapterRevised = onToggleChapterRevised,
             onDeleteChapter = onDeleteChapter,
             onSaveMaterial = onSaveMaterial,
+            onSaveMaterials = onSaveMaterials,
             onDeleteMaterial = onDeleteMaterial,
             onSaveQuestion = onSaveQuestion,
+            onImportQuestionBank = onImportQuestionBank,
             onDeleteQuestion = onDeleteQuestion,
             onShowMessage = onShowMessage,
             initialTab = openVaultInitialTab,
@@ -933,12 +959,25 @@ fun CollegeScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    val subInitials = io.github.impostor343.luma.domain.SubjectInitials.resolve(item.subject)
+                                    val onBadge = if ((dotColor.red * 0.299f + dotColor.green * 0.587f + dotColor.blue * 0.114f) > 0.62f) {
+                                        Color(0xFF0D223B)
+                                    } else Color.White
                                     Box(
                                         modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(dotColor)
-                                    )
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(dotColor),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = subInitials,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = onBadge,
+                                            maxLines = 1
+                                        )
+                                    }
                                     Column {
                                         Text(
                                             text = item.subject.name,

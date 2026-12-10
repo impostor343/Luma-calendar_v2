@@ -74,10 +74,17 @@ private fun globalSemester(year: Int, semester: Int): Int = (year - 1) * 2 + sem
 private fun trimNum(v: Double): String =
     if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.2f", v)
 
-private fun attendancePercent(records: List<AttendanceRecordEntity>): Double? {
-    val attended = records.count { it.status == "ATTENDED" }
-    val conducted = records.count { it.status == "ATTENDED" || it.status == "ABSENT" }
-    return if (conducted == 0) null else attended * 100.0 / conducted
+private fun overallAttendancePercent(
+    subjects: List<SubjectEntity>,
+    records: List<AttendanceRecordEntity>,
+    thresholdPercent: Int
+): Double? {
+    val summary = io.github.impostor343.luma.domain.AttendanceCalculator.calculateOverall(
+        subjects = subjects,
+        records = records,
+        thresholdPercent = thresholdPercent
+    )
+    return if (summary.totalConducted == 0) null else summary.percentage
 }
 
 /** True when every lecture on the semester's first 4 class days was attended (none absent, at least one attended). */
@@ -303,7 +310,13 @@ fun ResultsSection(
     val activeSemesterId = activeSemester?.id
     val activeSemesterLabel = activeSemester?.name?.takeIf { it.isNotBlank() } ?: "Current Semester"
     var bonusVersion by remember(activeSemesterId) { mutableIntStateOf(0) }
-    val autoPercent = remember(activeAttendance) { attendancePercent(activeAttendance) }
+    val autoPercent = remember(activeSubjects, activeAttendance, activeSemester) {
+        overallAttendancePercent(
+            subjects = activeSubjects,
+            records = activeAttendance,
+            thresholdPercent = activeSemester?.attendanceThresholdPercent ?: 70
+        )
+    }
     val autoFirstFour = remember(activeAttendance) { firstFourDaysAllAttended(activeAttendance) }
 
     val attOverride = remember(activeSemesterId, bonusVersion) {

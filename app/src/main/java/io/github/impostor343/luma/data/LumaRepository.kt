@@ -322,6 +322,9 @@ class LumaRepository(private val context: Context) {
         db.collegeDao().deleteAttendanceForSubject(subjectId)
         db.collegeDao().deleteLecturesForSubject(subjectId)
         db.resultsDao().deleteInternalForSubject(subjectId)
+        db.studyVaultDao().deleteChaptersForSubject(subjectId)
+        db.studyVaultDao().deleteMaterialsForSubject(subjectId)
+        db.studyVaultDao().deleteQuestionsForSubject(subjectId)
         db.collegeDao().deleteSubject(subjectId)
         PostLectureAttendanceManager.rescheduleAll(appContext)
         LumaWidgetUpdater.refreshAll(appContext)
@@ -657,24 +660,50 @@ class LumaRepository(private val context: Context) {
     }
 
     suspend fun deleteSubjectChapter(chapterId: String) {
+        db.studyVaultDao().deleteMaterialsForChapter(chapterId)
+        db.studyVaultDao().clearChapterFromQuestions(chapterId)
         db.studyVaultDao().deleteChapter(chapterId)
         LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun saveChapterMaterial(material: ChapterMaterialEntity) {
         db.studyVaultDao().upsertMaterial(material)
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
+    suspend fun saveChapterMaterials(materials: List<ChapterMaterialEntity>) {
+        if (materials.isEmpty()) return
+        db.studyVaultDao().upsertMaterials(materials)
+        LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun deleteChapterMaterial(materialId: String) {
         db.studyVaultDao().deleteMaterial(materialId)
+        LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun saveSubjectQuestion(question: SubjectQuestionEntity) {
         db.studyVaultDao().upsertQuestion(question.copy(updatedAt = System.currentTimeMillis()))
+        LumaWidgetUpdater.refreshAll(appContext)
+    }
+
+    suspend fun importQuestionBank(
+        newChapters: List<SubjectChapterEntity>,
+        questions: List<SubjectQuestionEntity>
+    ) {
+        val now = System.currentTimeMillis()
+        if (newChapters.isNotEmpty()) {
+            db.studyVaultDao().upsertChapters(newChapters.map { it.copy(updatedAt = now) })
+        }
+        if (questions.isNotEmpty()) {
+            db.studyVaultDao().upsertQuestions(questions.map { it.copy(updatedAt = now) })
+        }
+        LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun deleteSubjectQuestion(questionId: String) {
         db.studyVaultDao().deleteQuestion(questionId)
+        LumaWidgetUpdater.refreshAll(appContext)
     }
 
     suspend fun logRevisionSession(

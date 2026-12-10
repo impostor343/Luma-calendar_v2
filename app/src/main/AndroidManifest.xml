@@ -152,17 +152,34 @@
                 android:resource="@xml/widget_quote_info" />
         </receiver>
 
-        <!-- Widget E: 4x4 Next Class & Exam Countdown Widget -->
+        <!-- Widget E: 4x4 Next Lecture / Exam / Submission Widget -->
         <receiver
             android:name=".widgets.NextClassExamWidgetProvider"
             android:exported="false"
             android:label="@string/widget_next_class_exam_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.github.impostor343.luma.WIDGET_NEXTUP_MARK_ATTENDED" />
+                <action android:name="io.github.impostor343.luma.WIDGET_NEXTUP_MARK_SKIPPED" />
+                <action android:name="io.github.impostor343.luma.WIDGET_NEXTUP_MARK_EVENT_DONE" />
+                <action android:name="io.github.impostor343.luma.WIDGET_NEXTUP_AUTO_ADVANCE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_next_class_exam_info" />
+        </receiver>
+
+        <!-- Widget F: 4x4 Subjects Quick-Access Icon Grid Widget (up to 10 subjects) -->
+        <receiver
+            android:name=".widgets.SubjectsGridWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_subjects_grid_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_subjects_grid_info" />
         </receiver>
 
         <receiver android:name=".alarms.AlarmReceiver" android:exported="false" />

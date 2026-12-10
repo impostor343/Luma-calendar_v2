@@ -157,10 +157,10 @@ private class AgendaRemoteViewsFactory(
                         subSummary.isNearThreshold -> Color.parseColor("#B86B11")
                         else -> Color.parseColor("#1A7F55")
                     }
-                    val locationParts = listOf(lec.room, lec.building).filter { it.isNotBlank() }
+                    val locationParts = listOf(lec.room, lec.floor, lec.building).filter { it.isNotBlank() }
                     val loc = when {
                         locationParts.isEmpty() -> "Classroom: Not set"
-                        else -> "Classroom: " + locationParts.joinToString(" • ")
+                        else -> locationParts.joinToString(" • ")
                     }
                     out.add(
                         AgendaRow.CollegeLecture(

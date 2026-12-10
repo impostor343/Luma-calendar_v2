@@ -67,6 +67,8 @@ data class SubjectQuestionEntity(
     val chapterId: String? = null,
     val question: String,
     val answer: String = "",
+    val priority: String = "Medium", // High, Medium, Low
+    val marks: String = "", // Optional e.g. "7 Marks", "3-4M"
     val difficulty: String = "Medium", // Easy, Medium, Hard
     val isImportant: Boolean = false,
     val isRevised: Boolean = false,
@@ -176,8 +178,20 @@ interface StudyVaultDao {
     @Query("DELETE FROM chapter_materials WHERE subjectId = :subjectId")
     suspend fun deleteMaterialsForSubject(subjectId: String)
 
+    @Query("DELETE FROM chapter_materials WHERE chapterId = :chapterId")
+    suspend fun deleteMaterialsForChapter(chapterId: String)
+
     // Question Bank
-    @Query("SELECT * FROM subject_questions ORDER BY isImportant DESC, isRevised ASC, createdAt DESC")
+    @Query(
+        """
+        SELECT * FROM subject_questions
+        ORDER BY
+            CASE priority WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END ASC,
+            isImportant DESC,
+            isRevised ASC,
+            createdAt DESC
+        """
+    )
     fun observeAllQuestions(): Flow<List<SubjectQuestionEntity>>
 
     @Query("SELECT * FROM subject_questions ORDER BY createdAt DESC")
@@ -194,6 +208,9 @@ interface StudyVaultDao {
 
     @Query("DELETE FROM subject_questions WHERE subjectId = :subjectId")
     suspend fun deleteQuestionsForSubject(subjectId: String)
+
+    @Query("UPDATE subject_questions SET chapterId = NULL WHERE chapterId = :chapterId")
+    suspend fun clearChapterFromQuestions(chapterId: String)
 
     // Revision Sessions
     @Query("SELECT * FROM revision_sessions ORDER BY completedAt DESC")

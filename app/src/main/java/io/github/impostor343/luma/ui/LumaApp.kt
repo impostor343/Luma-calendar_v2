@@ -91,6 +91,7 @@ data class LaunchDeepLink(
     val flashEventId: String? = null,
     val openLectureId: String? = null,
     val openLectureDateIso: String? = null,
+    val openSubjectId: String? = null,
     val openFreestyleCheckIn: Boolean = false
 )
 
@@ -117,6 +118,7 @@ fun LumaApp(
 
     // Sub-screen & modal states
     var openLectureTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var openSubjectTargetId by remember { mutableStateOf<String?>(null) }
     var viewingEvent by remember { mutableStateOf<CalendarEventEntity?>(null) }
     var editingEvent by remember { mutableStateOf<CalendarEventEntity?>(null) }
     var editingEventDateIso by remember { mutableStateOf(state.todayIso) }
@@ -283,6 +285,12 @@ fun LumaApp(
             currentTab = LumaTab.COLLEGE
             openLectureTarget = lecId to (dl.openLectureDateIso ?: state.todayIso)
         }
+        dl.openSubjectId?.let { subId ->
+            tabHistory.clear()
+            openLectureTarget = null
+            currentTab = LumaTab.COLLEGE
+            openSubjectTargetId = subId
+        }
         dl.openEventId?.let { evtId ->
             state.events.firstOrNull { it.id == evtId }?.let { openEventOrDiary(it) }
         }
@@ -428,7 +436,9 @@ fun LumaApp(
                                         onOpenBytewiseSession = { activeBytewiseSession = it },
                                         onOpenBytewiseReview = ::openBytewiseReview,
                                         showFreestyleCheckInOnHome = showFreestyleCheckInOnHome,
-                                        onFreestyleCheckInConsumed = { showFreestyleCheckInOnHome = false }
+                                        onFreestyleCheckInConsumed = { showFreestyleCheckInOnHome = false },
+                                        openSubjectId = openSubjectTargetId,
+                                        onOpenSubjectConsumed = { openSubjectTargetId = null }
                                     )
                                 }
                             }
@@ -492,7 +502,9 @@ fun LumaApp(
                                     onOpenBytewiseSession = { activeBytewiseSession = it },
                                     onOpenBytewiseReview = ::openBytewiseReview,
                                     showFreestyleCheckInOnHome = showFreestyleCheckInOnHome,
-                                    onFreestyleCheckInConsumed = { showFreestyleCheckInOnHome = false }
+                                    onFreestyleCheckInConsumed = { showFreestyleCheckInOnHome = false },
+                                    openSubjectId = openSubjectTargetId,
+                                    onOpenSubjectConsumed = { openSubjectTargetId = null }
                                 )
                             }
                         }
@@ -545,6 +557,8 @@ fun LumaApp(
                     initialReminders = editingEventReminders,
                     categoryDefaults = state.reminders.filter { it.eventId == null },
                     customColors = state.settings.customCategoryColors,
+                    subjects = state.activeSubjects,
+                    activeSemesterId = state.activeSemester?.id,
                     onDismiss = { showEventEditor = false },
                     onSave = { evt, rules ->
                         viewModel.saveEvent(evt, rules)
@@ -914,7 +928,9 @@ private fun AnimatedLumaTabHost(
     onOpenBytewiseSession: (BytewiseSessionSheetData) -> Unit,
     onOpenBytewiseReview: (ReviewEntity?, String, String?) -> Unit,
     showFreestyleCheckInOnHome: Boolean,
-    onFreestyleCheckInConsumed: () -> Unit
+    onFreestyleCheckInConsumed: () -> Unit,
+    openSubjectId: String? = null,
+    onOpenSubjectConsumed: () -> Unit = {}
 ) {
     AnimatedContent(
         targetState = currentTab,
@@ -950,7 +966,9 @@ private fun AnimatedLumaTabHost(
             onOpenBytewiseSession = onOpenBytewiseSession,
             onOpenBytewiseReview = onOpenBytewiseReview,
             showFreestyleCheckInOnHome = showFreestyleCheckInOnHome,
-            onFreestyleCheckInConsumed = onFreestyleCheckInConsumed
+            onFreestyleCheckInConsumed = onFreestyleCheckInConsumed,
+            openSubjectId = openSubjectId,
+            onOpenSubjectConsumed = onOpenSubjectConsumed
         )
     }
 }
@@ -978,7 +996,9 @@ private fun LumaTabContent(
     onOpenBytewiseSession: (BytewiseSessionSheetData) -> Unit,
     onOpenBytewiseReview: (ReviewEntity?, String, String?) -> Unit,
     showFreestyleCheckInOnHome: Boolean,
-    onFreestyleCheckInConsumed: () -> Unit
+    onFreestyleCheckInConsumed: () -> Unit,
+    openSubjectId: String? = null,
+    onOpenSubjectConsumed: () -> Unit = {}
 ) {
     if ((currentTab == LumaTab.DIARY || currentTab == LumaTab.REVIEWS) && AppLockManager.isSectionLocked()) {
         SectionLockScreen(sectionName = if (currentTab == LumaTab.DIARY) "Diary" else "Reviews")
@@ -1050,8 +1070,10 @@ private fun LumaTabContent(
             onToggleChapterRevised = viewModel::toggleChapterRevised,
             onDeleteChapter = viewModel::deleteSubjectChapter,
             onSaveMaterial = viewModel::saveChapterMaterial,
+            onSaveMaterials = viewModel::saveChapterMaterials,
             onDeleteMaterial = viewModel::deleteChapterMaterial,
             onSaveQuestion = viewModel::saveSubjectQuestion,
+            onImportQuestionBank = viewModel::importQuestionBank,
             onDeleteQuestion = viewModel::deleteSubjectQuestion,
             onLogRevisionSession = viewModel::logRevisionSession,
             onSaveExamPlan = viewModel::saveExamPlan,
@@ -1060,6 +1082,8 @@ private fun LumaTabContent(
             onSaveExamPlanItems = viewModel::saveExamPlanItems,
             onDeleteExamPlanItem = viewModel::deleteExamPlanItem,
             onSetAllExamPlanItemsChecked = viewModel::setAllExamPlanItemsChecked,
+            openSubjectId = openSubjectId,
+            onOpenSubjectConsumed = onOpenSubjectConsumed,
             onShowMessage = viewModel::showMessage
         )
 

@@ -1177,6 +1177,15 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun saveChapterMaterials(materials: List<ChapterMaterialEntity>) {
+        if (materials.isEmpty()) return
+        viewModelScope.launch {
+            repo.saveChapterMaterials(materials)
+            val count = materials.size
+            showMessage(if (count == 1) "Uploaded \"${materials.first().title}\"." else "Uploaded $count PDFs.")
+        }
+    }
+
     fun deleteChapterMaterial(materialId: String) {
         viewModelScope.launch {
             repo.deleteChapterMaterial(materialId)
@@ -1188,6 +1197,18 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.saveSubjectQuestion(question)
             showMessage("Saved question to Question Bank.")
+        }
+    }
+
+    fun importQuestionBank(
+        newChapters: List<SubjectChapterEntity>,
+        questions: List<SubjectQuestionEntity>
+    ) {
+        if (newChapters.isEmpty() && questions.isEmpty()) return
+        viewModelScope.launch {
+            repo.importQuestionBank(newChapters, questions)
+            val chapPart = if (newChapters.isNotEmpty()) " across ${newChapters.size} new chapter${if (newChapters.size == 1) "" else "s"}" else ""
+            showMessage("Imported ${questions.size} question${if (questions.size == 1) "" else "s"}$chapPart.")
         }
     }
 

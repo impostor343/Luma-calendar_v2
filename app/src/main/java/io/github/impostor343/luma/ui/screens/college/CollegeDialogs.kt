@@ -266,10 +266,14 @@ fun SubjectEditorDialog(
 ) {
     val ext = LocalLumaColors.current
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var initials by remember { mutableStateOf(initial?.initials.orEmpty()) }
     var code by remember { mutableStateOf(initial?.code.orEmpty()) }
     var teacher by remember { mutableStateOf(initial?.teacher.orEmpty()) }
     var room by remember { mutableStateOf(initial?.defaultRoom.orEmpty()) }
     var building by remember { mutableStateOf(initial?.defaultBuilding.orEmpty()) }
+    val autoInitialsPreview = remember(name) {
+        io.github.impostor343.luma.domain.SubjectInitials.autoInitials(name)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -277,12 +281,72 @@ fun SubjectEditorDialog(
         containerColor = ext.cardBg,
         title = { Text(if (initial == null) "Add Subject" else "Edit Subject", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Full Subject Name *") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Subject Code (optional)") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                OutlinedTextField(value = teacher, onValueChange = { teacher = it }, label = { Text("Teacher (optional)") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Default Room") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                OutlinedTextField(value = building, onValueChange = { building = it }, label = { Text("Building / Block") }, singleLine = true, shape = RoundedCornerShape(12.dp))
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Full Subject Name *") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = initials,
+                    onValueChange = { initials = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(5) },
+                    label = { Text("Initials / Short Form (optional)") },
+                    placeholder = {
+                        Text(if (name.isBlank()) "Auto (e.g. OS, DSA)" else "Auto: $autoInitialsPreview")
+                    },
+                    supportingText = {
+                        Text(
+                            if (initials.isBlank()) {
+                                "Leave blank to auto-detect from first letters (${if (name.isBlank()) "e.g. OS" else autoInitialsPreview})"
+                            } else {
+                                "Will display as $initials on widgets & subject icons"
+                            }
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it },
+                    label = { Text("Subject Code (optional)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = teacher,
+                    onValueChange = { teacher = it },
+                    label = { Text("Teacher (optional)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = room,
+                        onValueChange = { room = it },
+                        label = { Text("Default Room") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = building,
+                        onValueChange = { building = it },
+                        label = { Text("Floor / Block") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         },
         confirmButton = {
@@ -299,7 +363,11 @@ fun SubjectEditorDialog(
                                 defaultRoom = room.trim(),
                                 defaultBuilding = building.trim(),
                                 colorHex = initial?.colorHex ?: "#6FB1EC",
-                                notes = initial?.notes.orEmpty()
+                                notes = initial?.notes.orEmpty(),
+                                manualAttended = initial?.manualAttended ?: 0,
+                                manualAbsent = initial?.manualAbsent ?: 0,
+                                manualOverride = initial?.manualOverride ?: false,
+                                initials = initials.trim().uppercase().take(5)
                             )
                         )
                     }
@@ -326,10 +394,14 @@ fun LectureEditorDialog(
     var lectureNumber by remember { mutableStateOf((initial?.lectureNumber ?: 1).toString()) }
     var selectedSubjectId by remember { mutableStateOf(initial?.subjectId ?: subjects.firstOrNull()?.id.orEmpty()) }
     var newSubjectName by remember { mutableStateOf("") }
+    var newSubjectInitials by remember { mutableStateOf("") }
     var startTime by remember { mutableStateOf(initial?.let { io.github.impostor343.luma.scoring.LumaScoring.formatClock(it.startTimeMinutes) } ?: "09:00") }
     var endTime by remember { mutableStateOf(initial?.let { io.github.impostor343.luma.scoring.LumaScoring.formatClock(it.endTimeMinutes) } ?: "10:00") }
     var room by remember { mutableStateOf(initial?.room.orEmpty()) }
+    var floor by remember { mutableStateOf(initial?.floor.orEmpty()) }
     var building by remember { mutableStateOf(initial?.building.orEmpty()) }
+    val presetTags = remember { listOf("Lecture", "Exam", "Submission", "Lab", "Viva") }
+    var tag by remember { mutableStateOf(initial?.tag?.ifBlank { "Lecture" } ?: "Lecture") }
     var teacher by remember { mutableStateOf(initial?.teacher.orEmpty()) }
     var notes by remember { mutableStateOf(initial?.notes.orEmpty()) }
 
@@ -357,8 +429,9 @@ fun LectureEditorDialog(
                     Text("Subject", style = MaterialTheme.typography.labelMedium)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(subjects, key = { it.id }) { sub ->
+                            val subInit = io.github.impostor343.luma.domain.SubjectInitials.resolve(sub)
                             LumaFilterPill(
-                                label = sub.name,
+                                label = "$subInit • ${sub.name}",
                                 selected = selectedSubjectId == sub.id,
                                 onClick = {
                                     selectedSubjectId = sub.id
@@ -376,7 +449,39 @@ fun LectureEditorDialog(
                     onValueChange = { newSubjectName = it },
                     label = { Text(if (subjects.isEmpty()) "Full Subject Name *" else "Or create new subject") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (newSubjectName.isNotBlank()) {
+                    val autoInit = io.github.impostor343.luma.domain.SubjectInitials.autoInitials(newSubjectName)
+                    OutlinedTextField(
+                        value = newSubjectInitials,
+                        onValueChange = { newSubjectInitials = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(5) },
+                        label = { Text("Initials (optional, auto: $autoInit)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Text("Tag (shown on Next Class/Exam widget)", style = MaterialTheme.typography.labelMedium)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(presetTags) { preset ->
+                        LumaFilterPill(
+                            label = preset,
+                            selected = tag.equals(preset, ignoreCase = true),
+                            onClick = { tag = preset }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = tag,
+                    onValueChange = { tag = it.take(20) },
+                    label = { Text("Custom Tag") },
+                    placeholder = { Text("Lecture, Exam, Submission, Quiz...") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -407,11 +512,12 @@ fun LectureEditorDialog(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Room") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = building, onValueChange = { building = it }, label = { Text("Building") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Class / Room") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = floor, onValueChange = { floor = it }, label = { Text("Floor") }, placeholder = { Text("e.g. 2nd Floor") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(value = teacher, onValueChange = { teacher = it }, label = { Text("Teacher") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, maxLines = 2, shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = building, onValueChange = { building = it }, label = { Text("Building / Block (optional)") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = teacher, onValueChange = { teacher = it }, label = { Text("Teacher") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, maxLines = 2, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -429,6 +535,7 @@ fun LectureEditorDialog(
                                 id = "sub_${UUID.randomUUID().toString().take(8)}",
                                 semesterId = semesterId,
                                 name = trimmedNew,
+                                initials = newSubjectInitials.trim().uppercase().take(5),
                                 teacher = teacher.trim(),
                                 defaultRoom = room.trim(),
                                 defaultBuilding = building.trim()
@@ -452,6 +559,8 @@ fun LectureEditorDialog(
                                 endTimeMinutes = end,
                                 room = room.trim(),
                                 building = building.trim(),
+                                floor = floor.trim(),
+                                tag = tag.trim().ifBlank { "Lecture" },
                                 teacher = teacher.trim(),
                                 notes = notes.trim()
                             )

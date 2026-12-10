@@ -183,6 +183,8 @@ fun EventEditorDialog(
     initialEndMinutes: Int? = null,
     categoryDefaults: List<ReminderRuleEntity> = emptyList(),
     customColors: Map<String, String>,
+    subjects: List<io.github.impostor343.luma.data.db.SubjectEntity> = emptyList(),
+    activeSemesterId: String? = null,
     onDismiss: () -> Unit,
     onSave: (CalendarEventEntity, List<ReminderRuleEntity>) -> Unit
 ) {
@@ -203,6 +205,8 @@ fun EventEditorDialog(
         )
     }
     var location by remember { mutableStateOf(initialEvent?.location.orEmpty()) }
+    var selectedSubjectId by remember { mutableStateOf(initialEvent?.subjectId) }
+    var customTag by remember { mutableStateOf(initialEvent?.customTag.orEmpty()) }
     var isDeadline by remember { mutableStateOf(initialEvent?.isDeadline ?: false) }
     var mainCategory by remember { mutableStateOf(category.main) }
     var earlyFinishAllowed by remember { mutableStateOf(initialEvent?.earlyFinishEnabled ?: false) }
@@ -366,10 +370,60 @@ fun EventEditorDialog(
                     OutlinedTextField(
                         value = location,
                         onValueChange = { location = it },
-                        label = { Text("Location / Room (optional)") },
+                        label = { Text("Class / Room / Floor (optional)") },
+                        placeholder = { Text("e.g. Room 304 • 3rd Floor") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (category.isCollegeRelated || isDeadline) {
+                        if (subjects.isNotEmpty()) {
+                            Text("Link Subject (for widget initials)", style = MaterialTheme.typography.labelLarge)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                item {
+                                    LumaFilterPill(
+                                        label = "None",
+                                        selected = selectedSubjectId == null,
+                                        onClick = { selectedSubjectId = null }
+                                    )
+                                }
+                                items(subjects, key = { it.id }) { sub ->
+                                    val subInit = io.github.impostor343.luma.domain.SubjectInitials.resolve(sub)
+                                    LumaFilterPill(
+                                        label = "$subInit • ${sub.name}",
+                                        selected = selectedSubjectId == sub.id,
+                                        onClick = {
+                                            selectedSubjectId = sub.id
+                                            if (location.isBlank()) {
+                                                location = listOf(sub.defaultRoom, sub.defaultBuilding)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString(" • ")
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Text("Widget Tag (Exam, Submission, Lecture, or custom)", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(listOf("Exam", "Submission", "Lecture", "Viva", "Quiz")) { preset ->
+                                LumaFilterPill(
+                                    label = preset,
+                                    selected = customTag.equals(preset, ignoreCase = true),
+                                    onClick = { customTag = if (customTag.equals(preset, ignoreCase = true)) "" else preset }
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = customTag,
+                            onValueChange = { customTag = it.take(20) },
+                            label = { Text("Custom Tag (optional)") },
+                            placeholder = { Text("e.g. Exam, Submission, Practical...") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -615,9 +669,10 @@ fun EventEditorDialog(
                                 isRoutine = category.main == MainCategory.SCHEDULE,
                                 earlyFinishEnabled = earlyFinishAllowed && earlyFinishOn,
                                 routineDaysCsv = initialEvent?.routineDaysCsv.orEmpty(),
-                                semesterId = initialEvent?.semesterId,
-                                subjectId = initialEvent?.subjectId,
+                                semesterId = initialEvent?.semesterId ?: if (category.isCollegeRelated) activeSemesterId else null,
+                                subjectId = selectedSubjectId,
                                 colorHexOverride = initialEvent?.colorHexOverride,
+                                customTag = customTag.trim(),
                                 createdAt = initialEvent?.createdAt ?: System.currentTimeMillis()
                             )
                             onSave(saved, reminders.toList())

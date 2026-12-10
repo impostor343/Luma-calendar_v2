@@ -49,6 +49,7 @@ import io.github.impostor343.luma.widgets.AgendaWidgetProvider
 import io.github.impostor343.luma.widgets.MascotWidgetProvider
 import io.github.impostor343.luma.widgets.MonthlyCalendarWidgetProvider
 import io.github.impostor343.luma.widgets.NextClassExamWidgetProvider
+import io.github.impostor343.luma.widgets.SubjectsGridWidgetProvider
 import io.github.impostor343.luma.widgets.QuoteBlendPalette
 import io.github.impostor343.luma.widgets.QuoteFontStyle
 import io.github.impostor343.luma.widgets.QuoteLayoutStyle
@@ -113,7 +114,12 @@ fun SettingsWidgetsScreen(
             appWidgetMgr.getAppWidgetIds(ComponentName(context, NextClassExamWidgetProvider::class.java)).size
         }.getOrDefault(0)
     }
-    val totalPinned = mascotCount + calCount + agendaCount + quoteCount + nextClassCount
+    val subjectsGridCount = remember(state.settings) {
+        runCatching {
+            appWidgetMgr.getAppWidgetIds(ComponentName(context, SubjectsGridWidgetProvider::class.java)).size
+        }.getOrDefault(0)
+    }
+    val totalPinned = mascotCount + calCount + agendaCount + quoteCount + nextClassCount + subjectsGridCount
 
     var quoteStyle by remember { mutableStateOf(QuoteWidgetRenderer.loadStyle(context)) }
     var previewQuote by remember { mutableStateOf(QuoteWidgetProvider.resolveCurrentQuote(context)) }
@@ -852,7 +858,7 @@ fun SettingsWidgetsScreen(
             }
         }
 
-        // 5. Next Class & Exam Countdown Widget (4×4)
+        // 5. Next Up Single-Item Widget (4×4)
         item {
             LumaCard {
                 Row(
@@ -860,12 +866,12 @@ fun SettingsWidgetsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    SettingsSectionHeading(icon = Icons.Rounded.School, title = "Next Class & Exams (4×4)")
+                    SettingsSectionHeading(icon = Icons.Rounded.School, title = "Next Up: Lecture / Exam (4×4)")
                     LumaPillBadge(label = "4×4", color = MaterialTheme.colorScheme.primary)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Shows your next scheduled class with live room, countdown, and per-subject Smart Bunk skip count alongside your top 3 upcoming exams and chapter revision progress.",
+                    text = "Shows only the single next lecture, exam, submission, or custom-tagged item with big subject initials, live countdown timer, class & floor, and direct 1-tap Attended / Skipped buttons synced to your attendance.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -884,7 +890,47 @@ fun SettingsWidgetsScreen(
                     )
                     LumaTonalButton(
                         text = "Pin 4×4 Widget",
-                        onClick = { pinWidget(NextClassExamWidgetProvider::class.java, "Next Class & Exams (4×4)") },
+                        onClick = { pinWidget(NextClassExamWidgetProvider::class.java, "Next Up (4×4)") },
+                        icon = Icons.Rounded.AddToHomeScreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 6. Subjects Quick-Access Icon Grid Widget (4×4, up to 10 icons)
+        item {
+            LumaCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    SettingsSectionHeading(icon = Icons.Rounded.Apps, title = "Subjects Quick Access (4×4)")
+                    LumaPillBadge(label = "4×4 • Up to 10", color = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Displays up to 10 rounded subject initial icons with live attendance %. Tap any icon to jump straight to that subject's attendance and uploaded PDFs (chapters, notes, cheatsheets & question bank).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                LumaDivider()
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LumaSecondaryButton(
+                        text = "Refresh",
+                        onClick = onRefreshWidgets,
+                        icon = Icons.Rounded.Refresh,
+                        modifier = Modifier.weight(1f)
+                    )
+                    LumaTonalButton(
+                        text = "Pin 4×4 Widget",
+                        onClick = { pinWidget(SubjectsGridWidgetProvider::class.java, "Subjects Quick Access (4×4)") },
                         icon = Icons.Rounded.AddToHomeScreen,
                         modifier = Modifier.weight(1f)
                     )

@@ -120,9 +120,10 @@ class MainActivity : FragmentActivity() {
         val flashId = intent.getStringExtra(EXTRA_FLASH_EVENT_ID)
         val lecId = intent.getStringExtra(EXTRA_OPEN_LECTURE_ID)
         val lecDate = intent.getStringExtra(EXTRA_OPEN_LECTURE_DATE)
+        val subjectId = intent.getStringExtra(EXTRA_OPEN_SUBJECT_ID)
         val freestyleCheckIn = intent.getBooleanExtra(EXTRA_FREESTYLE_CHECKIN, false)
 
-        if (tab != null || dateIso != null || addEvent || eventId != null || flashId != null || lecId != null || freestyleCheckIn) {
+        if (tab != null || dateIso != null || addEvent || eventId != null || flashId != null || lecId != null || subjectId != null || freestyleCheckIn) {
             pendingDeepLink.value = LaunchDeepLink(
                 openTab = tab,
                 openDateIso = dateIso,
@@ -131,6 +132,7 @@ class MainActivity : FragmentActivity() {
                 flashEventId = flashId,
                 openLectureId = lecId,
                 openLectureDateIso = lecDate,
+                openSubjectId = subjectId,
                 openFreestyleCheckIn = freestyleCheckIn
             )
         }
@@ -172,6 +174,7 @@ class MainActivity : FragmentActivity() {
         const val EXTRA_REVIEW_EVENT_ID = "luma_review_event_id"
         const val EXTRA_OPEN_LECTURE_ID = "luma_open_lecture_id"
         const val EXTRA_OPEN_LECTURE_DATE = "luma_open_lecture_date"
+        const val EXTRA_OPEN_SUBJECT_ID = "luma_open_subject_id"
         const val EXTRA_FREESTYLE_CHECKIN = "luma_open_freestyle_checkin"
     }
 }

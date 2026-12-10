@@ -56,10 +56,11 @@ fun LectureDetailScreen(
     }
     val subjectSummary = remember(state.activeAttendance, subject, semester, todayIso) {
         if (subject != null && semester != null) {
-            AttendanceCalculator.calculate(
-                state.activeAttendance.filter { it.subjectId == subject.id },
-                semester.attendanceThresholdPercent,
-                todayIso
+            AttendanceCalculator.calculateForSubject(
+                subject = subject,
+                subjectRecords = state.activeAttendance.filter { it.subjectId == subject.id },
+                thresholdPercent = semester.attendanceThresholdPercent,
+                todayIso = todayIso
             )
         } else null
     }

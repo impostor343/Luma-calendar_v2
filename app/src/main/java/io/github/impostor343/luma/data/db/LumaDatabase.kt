@@ -41,7 +41,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExamPlanEntity::class,
         ExamPlanItemEntity::class
     ],
-    version = 19,
+    version = 21,
     exportSchema = false
 )
 abstract class LumaDatabase : RoomDatabase() {
@@ -473,6 +473,24 @@ abstract class LumaDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds subject initials, lecture floor & custom tag, and event custom tag. */
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `initials` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `timetable_lectures` ADD COLUMN `floor` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `timetable_lectures` ADD COLUMN `tag` TEXT NOT NULL DEFAULT 'Lecture'")
+                db.execSQL("ALTER TABLE `calendar_events` ADD COLUMN `customTag` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** Adds priority and marks columns to subject_questions for chapter-wise Question Bank & AI import. */
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `subject_questions` ADD COLUMN `priority` TEXT NOT NULL DEFAULT 'Medium'")
+                db.execSQL("ALTER TABLE `subject_questions` ADD COLUMN `marks` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): LumaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -480,7 +498,7 @@ abstract class LumaDatabase : RoomDatabase() {
                     LumaDatabase::class.java,
                     "luma_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
                     .build()
                     .also { INSTANCE = it }
             }

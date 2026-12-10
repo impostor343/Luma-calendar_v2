@@ -5,324 +5,178 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_surface_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
-    <!-- Header Row: Semester + Overall Attendance & Smart Bunk -->
+    <!-- Top Strip: Tag Pill (LECTURE / EXAM / SUBMISSION / Custom) + Live Synced Smart Bunk -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingBottom="8dp">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/nce_header_eyebrow"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="NEXT CLASS &amp; EXAMS"
-                android:textColor="#1E5F9E"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/nce_semester_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="College Pulse"
-                android:textColor="#132238"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+        android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/nce_overall_bunk_badge"
+            android:id="@+id/nce_tag_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_tab_active_college"
-            android:paddingHorizontal="9dp"
-            android:paddingVertical="5dp"
-            android:text="--% • Skip 0"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:text="LECTURE"
             android:textColor="#0F3566"
             android:textSize="11sp"
             android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Next Class Card -->
-    <LinearLayout
-        android:id="@+id/nce_next_class_card"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/widget_card_row_bg"
-        android:orientation="vertical"
-        android:padding="10dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/nce_next_class_tag"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="NEXT CLASS"
-                android:textColor="#0B57D0"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/nce_next_class_countdown"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="In 25m"
-                android:textColor="#1A7F55"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
 
         <TextView
-            android:id="@+id/nce_next_class_subject"
-            android:layout_width="match_parent"
+            android:id="@+id/nce_sync_bunk_badge"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
             android:ellipsize="end"
-            android:maxLines="2"
-            android:text="No upcoming classes"
-            android:textColor="#111827"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/nce_next_class_meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
+            android:gravity="end"
             android:maxLines="1"
-            android:text="Add timetable lectures in College"
-            android:textColor="#475569"
-            android:textSize="11.5sp" />
-
-        <TextView
-            android:id="@+id/nce_next_class_bunk"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Attendance --% • Smart Bunk ready"
+            android:text="--% • Skip 0"
             android:textColor="#1A7F55"
             android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Exam Countdown & Revision Card -->
+    <!-- Center Hero: Huge Subject Initials + Subtle Full Name + Live Timer + Class & Floor -->
     <LinearLayout
-        android:id="@+id/nce_exams_card"
+        android:id="@+id/nce_hero_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_card_row_bg"
+        android:gravity="center"
         android:orientation="vertical"
-        android:padding="10dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="6dp">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="EXAM COUNTDOWN &amp; REVISION"
-                android:textColor="#B86B11"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/nce_revision_summary"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0/0 ch"
-                android:textColor="#475569"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+        android:paddingVertical="6dp">
 
         <TextView
-            android:id="@+id/nce_exams_empty"
+            android:id="@+id/nce_big_initials"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="OS"
+            android:textColor="#0F172A"
+            android:textSize="52sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/nce_subject_subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingVertical="8dp"
-            android:text="No upcoming exams scheduled. Tap to add an exam or open Revision Mode."
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="Operating Systems"
+            android:textColor="#475569"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <!-- Live Countdown Timer Container -->
+        <LinearLayout
+            android:id="@+id/nce_timer_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/widget_card_row_bg"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp">
+
+            <TextView
+                android:id="@+id/nce_timer_prefix"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="STARTS IN  "
+                android:textColor="#0B57D0"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Chronometer
+                android:id="@+id/nce_timer_chronometer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#0F172A"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/nce_timer_fallback"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="In 2d 4h"
+                android:textColor="#0F172A"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Class & Floor + Time Slot -->
+        <TextView
+            android:id="@+id/nce_class_floor_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="Room 304 • 3rd Floor"
+            android:textColor="#1E293B"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/nce_time_slot_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="10:00 AM – 11:00 AM"
             android:textColor="#64748B"
-            android:textSize="12sp"
-            android:visibility="gone" />
+            android:textSize="11.5sp" />
+    </LinearLayout>
 
-        <!-- Exam Row 1 -->
-        <LinearLayout
-            android:id="@+id/nce_exam_row_1"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+    <!-- Bottom Direct Action Buttons (No App Open Required): Skipped & Attended -->
+    <LinearLayout
+        android:id="@+id/nce_actions_row"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/nce_exam_days_1"
-                android:layout_width="48dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/widget_tab_active_college"
-                android:gravity="center"
-                android:paddingVertical="4dp"
-                android:text="3d"
-                android:textColor="#0F3566"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
+        <TextView
+            android:id="@+id/nce_btn_skipped"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn_skipped"
+            android:gravity="center"
+            android:text="Skipped"
+            android:textColor="#B91C1C"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/nce_exam_title_1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Mid-Sem Exam"
-                    android:textColor="#111827"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/nce_exam_sub_1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="2026-12-13 • 4/6 chapters revised"
-                    android:textColor="#475569"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Exam Row 2 -->
-        <LinearLayout
-            android:id="@+id/nce_exam_row_2"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/nce_exam_days_2"
-                android:layout_width="48dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/widget_tab_inactive"
-                android:gravity="center"
-                android:paddingVertical="4dp"
-                android:text="7d"
-                android:textColor="#132238"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/nce_exam_title_2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Database Systems"
-                    android:textColor="#111827"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/nce_exam_sub_2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="2026-12-17"
-                    android:textColor="#475569"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Exam Row 3 -->
-        <LinearLayout
-            android:id="@+id/nce_exam_row_3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/nce_exam_days_3"
-                android:layout_width="48dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/widget_tab_inactive"
-                android:gravity="center"
-                android:paddingVertical="4dp"
-                android:text="12d"
-                android:textColor="#132238"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/nce_exam_title_3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Operating Systems"
-                    android:textColor="#111827"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/nce_exam_sub_3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="2026-12-22"
-                    android:textColor="#475569"
-                    android:textSize="10.5sp" />
-            </LinearLayout>
-        </LinearLayout>
+        <TextView
+            android:id="@+id/nce_btn_attended"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn_attended"
+            android:gravity="center"
+            android:text="Attended"
+            android:textColor="#15803D"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

@@ -69,8 +69,14 @@ class MascotWidgetProvider : AppWidgetProvider() {
 
                     val activeSemester = db.collegeDao().getActiveSemester()
                     val attBelow = if (activeSemester != null) {
+                        val attSubjects = db.collegeDao().getSubjectsForSemester(activeSemester.id)
                         val attRecords = db.collegeDao().getAttendanceForSemester(activeSemester.id)
-                        AttendanceCalculator.calculate(attRecords, activeSemester.attendanceThresholdPercent, todayIso).isBelowThreshold
+                        AttendanceCalculator.calculateOverall(
+                            attSubjects,
+                            attRecords,
+                            activeSemester.attendanceThresholdPercent,
+                            todayIso
+                        ).isBelowThreshold
                     } else false
 
                     val allCompletions = db.bytewiseSyncDao().getAllCompletionsSnapshot()

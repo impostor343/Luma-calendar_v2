@@ -40,5 +40,10 @@ object LumaWidgetUpdater {
         if (nextClassIds.isNotEmpty()) {
             NextClassExamWidgetProvider.updateWidgets(appCtx, mgr, nextClassIds)
         }
+
+        val subjectsGridIds = mgr.getAppWidgetIds(ComponentName(appCtx, SubjectsGridWidgetProvider::class.java))
+        if (subjectsGridIds.isNotEmpty()) {
+            SubjectsGridWidgetProvider.updateWidgets(appCtx, mgr, subjectsGridIds)
+        }
     }
 }
