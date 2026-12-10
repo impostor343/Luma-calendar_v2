@@ -886,16 +886,36 @@ fun ResultsSection(
                             scope.launch { dao.deleteSubject(entity.id) }
                         }
                     },
-                    onSaveOfficialSpi = { year, sem, spiVal ->
+                    onSaveOfficialSpi = { year, sem, spiVal, officialCredits ->
                         val gSem = globalSemester(year, sem)
                         val msg = if (spiVal == null) {
-                            "Clearing official SPI override for Semester $gSem so SPI auto-computes from grades."
+                            "Clearing official SPI override for Semester $gSem so SPI auto-computes from subject grades."
                         } else {
-                            "Saving official SPI ${String.format(Locale.US, "%.2f", spiVal)} for Semester $gSem."
+                            val crPart = officialCredits?.let { " (${trimNum(it)} cr)" }.orEmpty()
+                            "Saving official SPI ${String.format(Locale.US, "%.2f", spiVal)}$crPart for Semester $gSem."
                         }
                         guard("Save Semester $gSem SPI", msg) {
                             saveSemester(year, sem) {
-                                it.copy(spi = spiVal, updatedAt = System.currentTimeMillis())
+                                it.copy(
+                                    spi = spiVal,
+                                    officialCredits = if (spiVal == null) null else officialCredits,
+                                    updatedAt = System.currentTimeMillis()
+                                )
+                            }
+                        }
+                    },
+                    onSetSemesterComplete = { year, sem, isComplete ->
+                        val gSem = globalSemester(year, sem)
+                        val label = if (isComplete) "Complete" else "Incomplete / Provisional"
+                        guard(
+                            "Update Semester $gSem status",
+                            "Marking Semester $gSem results as $label."
+                        ) {
+                            saveSemester(year, sem) {
+                                it.copy(
+                                    isResultComplete = isComplete,
+                                    updatedAt = System.currentTimeMillis()
+                                )
                             }
                         }
                     },

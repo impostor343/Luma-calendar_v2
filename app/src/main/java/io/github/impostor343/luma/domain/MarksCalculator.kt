@@ -100,28 +100,50 @@ object MarksCalculator {
     fun cpiUpTo(rows: List<SemesterRow>, maxGlobalSemester: Int): Double? =
         cpi(rows.filter { it.globalSemester in 1..maxGlobalSemester })
 
-    /** CGPA for GTU B.E.: semesters 5 to 8 only. */
+    /** CGPA for GTU 8-semester B.E./B.Tech: strictly semesters 5 to 8 only. */
     fun cgpa(rows: List<SemesterRow>): Double? = cpi(rows.filter { it.globalSemester in 5..8 })
 
+    /** CGPA for a configurable set of eligible semesters (e.g., Sem 5..8 for B.E./B.Tech, Sem 5..6 for Diploma). */
+    fun cgpaForSemesters(rows: List<SemesterRow>, cgpaSemesters: Collection<Int>): Double? =
+        cpi(rows.filter { it.globalSemester in cgpaSemesters })
+
     /**
-     * GTU official percentage conversion: % = (CGPA - 0.5) * 10.
-     * Returns 0.0 when no valid CGPA/CPI >= 0.5 is available.
+     * GTU official percentage conversion for applicable CPI or CGPA:
+     * Percentage = (CPI or CGPA - 0.5) * 10.
+     * Never pass SPI here unless an official programme rule explicitly permits it.
      */
-    fun gtuPercentage(cgpaOrCpi: Double?): Double {
-        val v = cgpaOrCpi?.takeIf { it.isFinite() && it >= 0.5 } ?: return 0.0
+    fun gtuPercentageOrNull(cgpaOrCpi: Double?): Double? {
+        val v = cgpaOrCpi?.takeIf { it.isFinite() } ?: return null
         return ((v - 0.5) * 10.0).coerceIn(0.0, 100.0)
     }
 
-    /** Human-readable GTU standing classification. */
+    /**
+     * GTU official percentage conversion: % = (CPI or CGPA - 0.5) * 10.
+     * Returns 0.0 when no valid CGPA/CPI >= 0.5 is available.
+     */
+    fun gtuPercentage(cgpaOrCpi: Double?): Double = gtuPercentageOrNull(cgpaOrCpi) ?: 0.0
+
+    /**
+     * Official GTU class classification for applicable CPI or CGPA:
+     * - Below 5.50: Pass Class
+     * - 5.50 to below 6.50: Second Class
+     * - 6.50 to below 7.10: First Class
+     * - 7.10 and above: First Class with Distinction
+     */
+    fun gtuClassClassification(cgpaOrCpi: Double?): String? {
+        val v = cgpaOrCpi?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+        return when {
+            v >= 7.10 -> "First Class with Distinction"
+            v >= 6.50 -> "First Class"
+            v >= 5.50 -> "Second Class"
+            else -> "Pass Class"
+        }
+    }
+
+    /** Human-readable GTU standing label including backlog state. */
     fun gtuStandingLabel(cgpaOrCpi: Double?, hasAnyGrades: Boolean, backlogs: Int): String {
         if (!hasAnyGrades) return "No Grades Yet"
         if (backlogs > 0) return if (backlogs == 1) "1 Backlog" else "$backlogs Backlogs"
-        val v = cgpaOrCpi ?: return "No Grades Yet"
-        return when {
-            v >= 7.5 -> "Distinction"
-            v >= 6.5 -> "First Class"
-            v >= 5.5 -> "Second Class"
-            else -> "Pass Class"
-        }
+        return gtuClassClassification(cgpaOrCpi) ?: "No Grades Yet"
     }
 }

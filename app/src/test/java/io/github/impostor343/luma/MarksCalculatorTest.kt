@@ -105,11 +105,24 @@ class MarksCalculatorTest {
     @Test
     fun gtuStandingLabel_classifiesCorrectly() {
         assertEquals("No Grades Yet", MarksCalculator.gtuStandingLabel(null, false, 0))
-        assertEquals("Distinction", MarksCalculator.gtuStandingLabel(8.2, true, 0))
-        assertEquals("First Class", MarksCalculator.gtuStandingLabel(6.8, true, 0))
-        assertEquals("Second Class", MarksCalculator.gtuStandingLabel(5.7, true, 0))
+        assertEquals("First Class with Distinction", MarksCalculator.gtuStandingLabel(8.2, true, 0))
+        assertEquals("First Class with Distinction", MarksCalculator.gtuStandingLabel(7.10, true, 0))
+        assertEquals("First Class", MarksCalculator.gtuStandingLabel(7.09, true, 0))
+        assertEquals("First Class", MarksCalculator.gtuStandingLabel(6.50, true, 0))
+        assertEquals("Second Class", MarksCalculator.gtuStandingLabel(6.49, true, 0))
+        assertEquals("Second Class", MarksCalculator.gtuStandingLabel(5.50, true, 0))
+        assertEquals("Pass Class", MarksCalculator.gtuStandingLabel(5.49, true, 0))
         assertEquals("Pass Class", MarksCalculator.gtuStandingLabel(4.5, true, 0))
         assertEquals("1 Backlog", MarksCalculator.gtuStandingLabel(7.9, true, 1))
         assertEquals("3 Backlogs", MarksCalculator.gtuStandingLabel(6.1, true, 3))
+
+        // Direct gtuClassClassification boundaries
+        assertNull(MarksCalculator.gtuClassClassification(null))
+        assertEquals("Pass Class", MarksCalculator.gtuClassClassification(5.499))
+        assertEquals("Second Class", MarksCalculator.gtuClassClassification(5.50))
+        assertEquals("Second Class", MarksCalculator.gtuClassClassification(6.499))
+        assertEquals("First Class", MarksCalculator.gtuClassClassification(6.50))
+        assertEquals("First Class", MarksCalculator.gtuClassClassification(7.099))
+        assertEquals("First Class with Distinction", MarksCalculator.gtuClassClassification(7.10))
     }
 }

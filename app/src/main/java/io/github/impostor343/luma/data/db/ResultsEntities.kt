@@ -22,7 +22,9 @@ data class ResultSemesterEntity(
     val semesterNumber: Int,
     val spi: Double? = null,
     val pdfUri: String = "",
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val officialCredits: Double? = null,
+    val isResultComplete: Boolean = true
 )
 
 @Serializable
@@ -34,7 +36,11 @@ data class ResultSubjectEntity(
     val credits: Double,
     val grade: String,
     val gradePoint: Double,
-    val passed: Boolean = true
+    val passed: Boolean = true,
+    val subjectCode: String = "",
+    val attemptNumber: Int = 1,
+    val attemptType: String = "REGULAR",
+    val recordedAt: Long = 0L
 )
 
 /** Mid-sem marks and bonus inputs for a subject of the current semester. */
