@@ -90,6 +90,7 @@ object LumaScoringInput {
     private const val BYTEWISE_MISSED_SOURCE = "Missed Bytewise"
     private const val SKIPPED_SOURCE = "Skipped plan"
     private const val OVERSLEEP_SOURCE = "Oversleep"
+    private const val SNOOZE_SOURCE = "Snoozed reminders"
     private const val BLANK_SOURCE = "Blank time"
     private const val HOUR_MS = 3_600_000L
 
@@ -216,6 +217,32 @@ object LumaScoringInput {
                 } else {
                     items += ScoreItem(start, end, PointRules.SKIPPED_POINTS_PER_HOUR, SKIPPED_SOURCE)
                 }
+            }
+            // Deduct -2 points for every time the user snoozed this event/task/reminder.
+            if (e.snoozeCount > 0) {
+                val slotStart = start.coerceIn(0, 23 * 60)
+                items += ScoreItem(
+                    startMinute = slotStart,
+                    endMinute = slotStart + 60,
+                    pointsPerHour = PointRules.SNOOZE_PENALTY_POINTS * e.snoozeCount.toDouble(),
+                    source = SNOOZE_SOURCE,
+                    appliesWhileAsleep = true
+                )
+            }
+        }
+
+        // Also apply -2 pts per snooze on Reminder-category events that don't earn completion points
+        dayEvents.forEach { e ->
+            val category = EventCategory.fromNameOrDefault(e.category)
+            if (e.snoozeCount > 0 && !plannedRates.containsKey(category)) {
+                val slotStart = (e.startTimeMinutes ?: 540).coerceIn(0, 23 * 60)
+                items += ScoreItem(
+                    startMinute = slotStart,
+                    endMinute = slotStart + 60,
+                    pointsPerHour = PointRules.SNOOZE_PENALTY_POINTS * e.snoozeCount.toDouble(),
+                    source = SNOOZE_SOURCE,
+                    appliesWhileAsleep = true
+                )
             }
         }
 
@@ -632,6 +659,23 @@ object LumaScoringInput {
                     actionPlan = "Set your morning alarm 7h 45m after starting Sleep Tracker so you keep the full 35% head-start bonus with zero penalty.",
                     recoverablePoints = loss,
                     potentialBoostPercent = (loss / (n * 4.0)).roundToInt().coerceIn(2, 8)
+                )
+            }
+
+            val snoozed = pointsBySource[SNOOZE_SOURCE] ?: 0.0
+            if (snoozed <= -4) {
+                val loss = (-snoozed).roundToInt()
+                val snoozeCount = (loss / 2).coerceAtLeast(1)
+                cards += WrapImprovementCard(
+                    id = "fix_snoozes",
+                    title = "Stop Delaying Start Times",
+                    category = "Discipline",
+                    priority = "QUICK WIN",
+                    metricBadge = "-$loss pts · ${snoozeCount}x snoozed",
+                    insight = "Snoozing reminders cost $loss points (-2 pts each) and shifted your schedule.",
+                    actionPlan = "Start with a 2-minute launch rule when the Flash alert hits instead of tapping Snooze 5m.",
+                    recoverablePoints = loss,
+                    potentialBoostPercent = (loss / (n * 3.0)).roundToInt().coerceIn(2, 8)
                 )
             }
 

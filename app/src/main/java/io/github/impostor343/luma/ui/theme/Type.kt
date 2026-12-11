@@ -52,9 +52,12 @@ private fun systemFamily(name: String, style: Int = Typeface.NORMAL): FontFamily
 
 fun displayFamilyFor(style: FontStylePreset): FontFamily = when (style) {
     FontStylePreset.LUMA -> DisplayFontFamily
+    FontStylePreset.EDITORIAL_SANS -> BodyFontFamily
     FontStylePreset.SERIF -> EditorialSerifFontFamily
+    FontStylePreset.BOOK_SERIF -> EditorialSerifFontFamily
     FontStylePreset.CLASSIC -> FontFamily.SansSerif
     FontStylePreset.MONO -> MonoFontFamily
+    FontStylePreset.MONO_TECH -> DisplayFontFamily
     FontStylePreset.HANDWRITTEN -> HandwrittenFontFamily
     FontStylePreset.CONDENSED -> CondensedFontFamily
     FontStylePreset.LIGHT -> systemFamily("sans-serif-light")
@@ -65,9 +68,12 @@ fun displayFamilyFor(style: FontStylePreset): FontFamily = when (style) {
 
 fun bodyFamilyFor(style: FontStylePreset): FontFamily = when (style) {
     FontStylePreset.LUMA -> BodyFontFamily
+    FontStylePreset.EDITORIAL_SANS -> BodyFontFamily
     FontStylePreset.SERIF -> BodyFontFamily
+    FontStylePreset.BOOK_SERIF -> FontFamily.Serif
     FontStylePreset.CLASSIC -> FontFamily.SansSerif
     FontStylePreset.MONO -> MonoFontFamily
+    FontStylePreset.MONO_TECH -> MonoFontFamily
     FontStylePreset.HANDWRITTEN -> BodyFontFamily
     FontStylePreset.CONDENSED -> BodyFontFamily
     FontStylePreset.LIGHT -> systemFamily("sans-serif-light")
@@ -87,10 +93,22 @@ fun previewTextStyleFor(style: FontStylePreset): TextStyle = when (style) {
         fontSize = 13.sp,
         letterSpacing = (-0.2).sp
     )
+    FontStylePreset.EDITORIAL_SANS -> TextStyle(
+        fontFamily = BodyFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        letterSpacing = (-0.1).sp
+    )
     FontStylePreset.SERIF -> TextStyle(
         fontFamily = EditorialSerifFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.5.sp
+    )
+    FontStylePreset.BOOK_SERIF -> TextStyle(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.5.sp,
+        letterSpacing = 0.1.sp
     )
     FontStylePreset.CLASSIC -> TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -102,6 +120,12 @@ fun previewTextStyleFor(style: FontStylePreset): TextStyle = when (style) {
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         letterSpacing = (-0.2).sp
+    )
+    FontStylePreset.MONO_TECH -> TextStyle(
+        fontFamily = MonoFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        letterSpacing = 0.15.sp
     )
     FontStylePreset.HANDWRITTEN -> TextStyle(
         fontFamily = HandwrittenFontFamily,

@@ -1,0 +1,102 @@
+LUMA — BUG FIX, WIDGET COMPATIBILITY & POLISH PROMPT
+
+Audit the existing LUMA project and implement the fixes below in the
+actual codebase. Do not merely describe solutions or create mockups.
+First inspect the current architecture, layouts, navigation, data
+models, Android manifest, widget providers, and existing behavior.
+Preserve working features and existing data. Make focused,
+production-quality changes; do not rewrite unrelated systems.
+
+1.  APP-WIDE LAYOUT AND RELIABILITY
+
+-   Find and fix every spacing, padding, margin, alignment, clipping,
+    overlap, and scrolling problem across every screen, including
+    content hidden below the viewport.
+-   Ensure every action button (Add, Save, Submit, Edit, Delete, Next,
+    etc.) is visible and reachable on small and large screens, with the
+    keyboard open or closed. Respect Android system bars, display
+    cut-outs, gesture navigation, and three-button navigation. Add
+    correct window insets and IME/keyboard handling; do not use
+    arbitrary fixed bottom padding as the only fix.
+-   Check that dialogs, bottom sheets, forms, lists, and long pages
+    scroll correctly. No controls may be covered by navigation bars or
+    keyboards.
+-   Fix the missing “Add next chapter” action. Make it clearly visible
+    after the first chapter and ensure it remains reachable even when
+    the chapter list is long or the screen is small.
+-   Chapter additions and deletions must update immediately throughout
+    the app without restarting. Fix stale state, caching, and list
+    refresh problems. Confirm deletion is reflected in the subject
+    screen and its widgets.
+-   Audit all important flows for crashes, dead buttons, duplicate
+    actions, incorrect empty states, and data loss. Do not claim
+    “bug-free” without testing; report any remaining limitations
+    honestly.
+
+2.  SUBJECTS, CHAPTERS AND SUBJECT WIDGET
+
+-   Add subject customisation: choose an icon, icon colour, and
+    available visual options such as accent/background colour. Keep the
+    controls clear and consistent.
+-   The subject icon widget must show the correct subjects and chapters
+    for the currently active semester. When the semester changes, it
+    must stop showing subjects from the previous semester and refresh
+    reliably. Do not mix semesters.
+-   Make the new Subject Icon widget and the new Up Next widget
+    compatible with Android home-screen widget stacking alongside the
+    existing Monthly Calendar widget. Inspect current Android widget
+    implementation and official Android documentation for the supported
+    stacking/resize/collection behavior. Implement the required widget
+    metadata, sizing, update behavior, and interaction compatibility.
+    Test on supported launchers where possible.
+-   STRICT SCOPE: Only modify the Up Next widget and Subject Icon widget
+    for this stacking request. Do not change, redesign, replace, or
+    alter any other existing widgets, including the Monthly Calendar
+    widget. Preserve its current appearance and behavior. If launcher
+    limitations prevent a particular stacking behavior, explain the
+    exact limitation rather than pretending it works.
+
+3.  DIARY, MASCOT, REMINDERS AND SERIES
+
+-   Fix duplicate diary entries appearing twice inside Day View. Trace
+    the save/display flow and determine whether start/end events or
+    duplicate observers are creating repeated entries. A single diary
+    entry must appear once, with correct dates and times.
+-   The mascot widget must show only exams and deadlines. Exclude
+    personal tasks and ordinary study tasks.
+-   If a scheduled time is edited, cancel/update the old scheduled
+    notification and flash reminder. The previous time must never flash
+    or trigger a notification after the edit. Reschedule only for the
+    new time and prevent duplicate notifications.
+-   At the scheduled start time for any schedule, task, reminder, or
+    event, show only the intended “Done” and “Dismiss” actions. Do not
+    show Snooze or unrelated actions at that moment.
+-   Improve series planning: let the user select a series, season, and
+    episode, and search for a series instead of displaying an enormous
+    unfiltered catalogue. Keep the selection flow fast and clear.
+
+4.  VISUAL DESIGN — ALL THREE APPS
+
+-   Introduce a polished, professional theme system with more colour
+    choices, blended/gradient accents used tastefully, and additional
+    readable font choices. Keep contrast accessible and text legible.
+-   Themes must look intentionally designed, not like generic
+    AI-generated dashboards. Avoid excessive gradients, neon, decorative
+    clutter, and unnecessary cards. Keep the existing product identity
+    and functionality.
+-   Provide consistent light, dark, and system appearance where already
+    supported. Do not sacrifice performance or battery life for
+    animations.
+
+5.  DELIVERY AND VERIFICATION
+
+-   Implement changes in the existing project and preserve the current
+    package/application identifiers, data compatibility, and build
+    configuration.
+-   Test small-screen layouts, long content, keyboard-open forms, bottom
+    navigation/system navigation insets, chapter add/delete, semester
+    switching, notification rescheduling, diary Day View, and widget
+    updates/stacking.
+-   List files changed, explain important fixes briefly, and provide
+    exact build/test steps. Do not remove unrelated features or
+    fabricate test results.

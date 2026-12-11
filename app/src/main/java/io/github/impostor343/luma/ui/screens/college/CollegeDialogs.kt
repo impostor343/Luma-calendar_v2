@@ -53,12 +53,15 @@ fun SemesterManagerDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.84f),
+                .fillMaxHeight(0.84f)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
             shape = RoundedCornerShape(28.dp),
             color = ext.cardBg,
             border = BorderStroke(1.dp, ext.cardBorder)
@@ -271,112 +274,304 @@ fun SubjectEditorDialog(
     var teacher by remember { mutableStateOf(initial?.teacher.orEmpty()) }
     var room by remember { mutableStateOf(initial?.defaultRoom.orEmpty()) }
     var building by remember { mutableStateOf(initial?.defaultBuilding.orEmpty()) }
+    var colorHex by remember { mutableStateOf(initial?.colorHex?.ifBlank { "#2563EB" } ?: "#2563EB") }
+    var iconKey by remember { mutableStateOf(initial?.iconKey.orEmpty()) }
+    var iconColorHex by remember { mutableStateOf(initial?.iconColorHex.orEmpty()) }
+
     val autoInitialsPreview = remember(name) {
         io.github.impostor343.luma.domain.SubjectInitials.autoInitials(name)
     }
+    val resolvedInitials = initials.trim().ifBlank { autoInitialsPreview.ifBlank { "SU" } }
+    val previewBg = io.github.impostor343.luma.domain.SubjectVisuals.parseColorOrDefault(colorHex)
+    val previewFg = io.github.impostor343.luma.domain.SubjectVisuals.resolveIconTint(iconColorHex, previewBg)
+    val previewIconOption = io.github.impostor343.luma.domain.SubjectVisuals.optionForKey(iconKey)
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        containerColor = ext.cardBg,
-        title = { Text(if (initial == null) "Add Subject" else "Edit Subject", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Full Subject Name *") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = initials,
-                    onValueChange = { initials = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(5) },
-                    label = { Text("Initials / Short Form (optional)") },
-                    placeholder = {
-                        Text(if (name.isBlank()) "Auto (e.g. OS, DSA)" else "Auto: $autoInitialsPreview")
-                    },
-                    supportingText = {
-                        Text(
-                            if (initials.isBlank()) {
-                                "Leave blank to auto-detect from first letters (${if (name.isBlank()) "e.g. OS" else autoInitialsPreview})"
-                            } else {
-                                "Will display as $initials on widgets & subject icons"
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .imePadding()
+                .navigationBarsPadding()
+                .heightIn(max = 680.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = ext.cardBg,
+            border = BorderStroke(1.dp, ext.cardBorder)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        // Live subject badge preview
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = previewBg,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (previewIconOption.icon != null) {
+                                    Icon(
+                                        imageVector = previewIconOption.icon,
+                                        contentDescription = null,
+                                        tint = previewFg,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = resolvedInitials,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = previewFg,
+                                        maxLines = 1
+                                    )
+                                }
                             }
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text("Subject Code (optional)") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = teacher,
-                    onValueChange = { teacher = it },
-                    label = { Text("Teacher (optional)") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = room,
-                        onValueChange = { room = it },
-                        label = { Text("Default Room") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = building,
-                        onValueChange = { building = it },
-                        label = { Text("Floor / Block") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isNotBlank()) {
-                        onSave(
-                            SubjectEntity(
-                                id = initial?.id ?: "sub_${UUID.randomUUID().toString().take(8)}",
-                                semesterId = semesterId,
-                                code = code.trim(),
-                                name = name.trim(),
-                                teacher = teacher.trim(),
-                                defaultRoom = room.trim(),
-                                defaultBuilding = building.trim(),
-                                colorHex = initial?.colorHex ?: "#6FB1EC",
-                                notes = initial?.notes.orEmpty(),
-                                manualAttended = initial?.manualAttended ?: 0,
-                                manualAbsent = initial?.manualAbsent ?: 0,
-                                manualOverride = initial?.manualOverride ?: false,
-                                initials = initials.trim().uppercase().take(5)
+                        }
+                        Column {
+                            Text(
+                                text = if (initial == null) "Add Subject" else "Customize Subject",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
                             )
+                            Text(
+                                text = "Icon, colors & details sync to Subject Widget",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    }
+                }
+                HorizontalDivider()
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Full Subject Name *") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = initials,
+                        onValueChange = { initials = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(5) },
+                        label = { Text("Initials / Short Form (optional)") },
+                        placeholder = {
+                            Text(if (name.isBlank()) "Auto (e.g. OS, DSA)" else "Auto: $autoInitialsPreview")
+                        },
+                        supportingText = {
+                            Text(
+                                if (initials.isBlank()) {
+                                    "Auto-detected from first letters (${if (name.isBlank()) "e.g. OS" else autoInitialsPreview})"
+                                } else {
+                                    "Displays as $initials on widgets & subject icons"
+                                }
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Icon Selector
+                    Text(
+                        text = "Subject Icon",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(io.github.impostor343.luma.domain.SubjectVisuals.iconOptions, key = { it.key }) { opt ->
+                            val selected = iconKey == opt.key
+                            Surface(
+                                onClick = { iconKey = opt.key },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.cardSoftBg,
+                                border = BorderStroke(
+                                    if (selected) 1.5.dp else 1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary else ext.cardBorder
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (opt.icon != null) {
+                                        Icon(
+                                            imageVector = opt.icon,
+                                            contentDescription = null,
+                                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = resolvedInitials.take(3),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Text(
+                                        text = opt.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Background / Accent Color Selector
+                    Text(
+                        text = "Background / Accent Color",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(io.github.impostor343.luma.domain.SubjectVisuals.backgroundPaletteHex) { hex ->
+                            val selected = colorHex.equals(hex, ignoreCase = true)
+                            val swatch = io.github.impostor343.luma.domain.SubjectVisuals.parseColorOrDefault(hex)
+                            Surface(
+                                onClick = { colorHex = hex },
+                                shape = RoundedCornerShape(12.dp),
+                                color = swatch,
+                                border = BorderStroke(
+                                    if (selected) 2.5.dp else 1.dp,
+                                    if (selected) MaterialTheme.colorScheme.onSurface else ext.cardBorder
+                                ),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                if (selected) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = "Selected",
+                                            tint = io.github.impostor343.luma.domain.SubjectVisuals.resolveIconTint("", swatch),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Icon / Text Color Selector
+                    Text(
+                        text = "Icon / Text Color",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(io.github.impostor343.luma.domain.SubjectVisuals.iconColorPaletteHex, key = { it.first }) { (hex, label) ->
+                            val selected = iconColorHex.equals(hex, ignoreCase = true)
+                            LumaFilterPill(
+                                label = label,
+                                selected = selected,
+                                onClick = { iconColorHex = hex }
+                            )
+                        }
+                    }
+
+                    LumaDivider()
+
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it },
+                        label = { Text("Subject Code (optional)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = teacher,
+                        onValueChange = { teacher = it },
+                        label = { Text("Teacher (optional)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = room,
+                            onValueChange = { room = it },
+                            label = { Text("Default Room") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = building,
+                            onValueChange = { building = it },
+                            label = { Text("Floor / Block") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                },
-                shape = RoundedCornerShape(12.dp)
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+                }
+
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (name.isNotBlank()) {
+                                onSave(
+                                    SubjectEntity(
+                                        id = initial?.id ?: "sub_${UUID.randomUUID().toString().take(8)}",
+                                        semesterId = semesterId,
+                                        code = code.trim(),
+                                        name = name.trim(),
+                                        teacher = teacher.trim(),
+                                        defaultRoom = room.trim(),
+                                        defaultBuilding = building.trim(),
+                                        colorHex = colorHex,
+                                        notes = initial?.notes.orEmpty(),
+                                        manualAttended = initial?.manualAttended ?: 0,
+                                        manualAbsent = initial?.manualAbsent ?: 0,
+                                        manualOverride = initial?.manualOverride ?: false,
+                                        initials = initials.trim().uppercase().take(5),
+                                        iconKey = iconKey,
+                                        iconColorHex = iconColorHex
+                                    )
+                                )
+                            }
+                        },
+                        enabled = name.isNotBlank(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Save Subject") }
+                }
+            }
+        }
+    }
 }
 
 @Composable

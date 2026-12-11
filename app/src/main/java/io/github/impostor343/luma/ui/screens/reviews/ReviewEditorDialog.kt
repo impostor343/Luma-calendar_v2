@@ -130,6 +130,8 @@ fun ReviewEditorDialog(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.88f)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding(),
             shape = RoundedCornerShape(28.dp),
             color = ext.cardBg,

@@ -142,6 +142,26 @@ fun refinedAccentTriple(preset: AccentPreset, isDark: Boolean): Triple<Color, Co
     } else {
         Triple(Color(0xFF7E22CE), Color(0xFFCA8A04), Color(0xFF0D9488))
     }
+    AccentPreset.MIDNIGHT_INDIGO -> if (isDark) {
+        Triple(Color(0xFF818CF8), Color(0xFF2DD4BF), Color(0xFFF472B6))
+    } else {
+        Triple(Color(0xFF3730A3), Color(0xFF0D9488), Color(0xFFDB2777))
+    }
+    AccentPreset.OCEAN_TEAL -> if (isDark) {
+        Triple(Color(0xFF2DD4BF), Color(0xFF38BDF8), Color(0xFFFBBF24))
+    } else {
+        Triple(Color(0xFF0F766E), Color(0xFF0284C7), Color(0xFFD97706))
+    }
+    AccentPreset.ROSE_QUARTZ -> if (isDark) {
+        Triple(Color(0xFFF472B6), Color(0xFFA78BFA), Color(0xFF38BDF8))
+    } else {
+        Triple(Color(0xFFBE185D), Color(0xFF6D28D9), Color(0xFF0284C7))
+    }
+    AccentPreset.SLATE_COPPER -> if (isDark) {
+        Triple(Color(0xFF94A3B8), Color(0xFFF59E0B), Color(0xFF34D399))
+    } else {
+        Triple(Color(0xFF334155), Color(0xFFB45309), Color(0xFF0F766E))
+    }
 }
 
 fun refinedAccentPair(preset: AccentPreset, isDark: Boolean): Pair<Color, Color> {

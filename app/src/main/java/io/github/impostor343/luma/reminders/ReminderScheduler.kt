@@ -1,7 +1,5 @@
 package io.github.impostor343.luma.reminders
 
-import io.github.impostor343.luma.scoring.LumaScoring
-import io.github.impostor343.luma.domain.LumaTime
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,10 +10,12 @@ import android.os.Build
 import io.github.impostor343.luma.R
 import io.github.impostor343.luma.data.db.CalendarEventEntity
 import io.github.impostor343.luma.data.db.ReminderRuleEntity
+import io.github.impostor343.luma.domain.LumaTime
+import io.github.impostor343.luma.domain.SnoozePolicy
+import io.github.impostor343.luma.scoring.LumaScoring
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 import kotlin.math.abs
 
 object ReminderScheduler {
@@ -60,6 +60,10 @@ object ReminderScheduler {
     const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
     const val EXTRA_ALARM_MODE = "extra_alarm_mode"
     const val EXTRA_ALARM_URI = "extra_alarm_uri"
+    const val EXTRA_SCHEDULED_DATE_ISO = "extra_scheduled_date_iso"
+    const val EXTRA_SCHEDULED_START_MIN = "extra_scheduled_start_min"
+    const val EXTRA_SCHEDULED_END_MIN = "extra_scheduled_end_min"
+    const val EXTRA_SCHEDULED_TRIGGER_MS = "extra_scheduled_trigger_ms"
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -88,7 +92,7 @@ object ReminderScheduler {
         event: CalendarEventEntity,
         rules: List<ReminderRuleEntity>,
         useFlashEnd: Boolean = true,
-        snoozeMinutes: Int = 10
+        snoozeMinutes: Int = SnoozePolicy.DEFAULT_SNOOZE_MINUTES
     ) {
         if (event.isCompleted) {
             cancelForEvent(context, event.id, rules)
@@ -137,6 +141,10 @@ object ReminderScheduler {
                 putExtra(EXTRA_ALARM_MODE, rule.alarmMode ?: AlarmPlayer.MODE_NONE)
                 putExtra(EXTRA_ALARM_URI, rule.alarmSoundUri.orEmpty())
                 putExtra(EXTRA_TIME_TEXT, timeText)
+                putExtra(EXTRA_SCHEDULED_DATE_ISO, event.dateIso)
+                putExtra(EXTRA_SCHEDULED_START_MIN, event.startTimeMinutes ?: -1)
+                putExtra(EXTRA_SCHEDULED_END_MIN, event.endTimeMinutes ?: -1)
+                putExtra(EXTRA_SCHEDULED_TRIGGER_MS, triggerAt)
             }
             val pi = PendingIntent.getBroadcast(
                 context,
@@ -174,6 +182,10 @@ object ReminderScheduler {
                     putExtra(EXTRA_VIBRATE_ENABLED, primaryRule?.vibrateEnabled ?: true)
                     putExtra(EXTRA_ALARM_MODE, primaryRule?.alarmMode ?: AlarmPlayer.MODE_NONE)
                     putExtra(EXTRA_ALARM_URI, primaryRule?.alarmSoundUri.orEmpty())
+                    putExtra(EXTRA_SCHEDULED_DATE_ISO, event.dateIso)
+                    putExtra(EXTRA_SCHEDULED_START_MIN, event.startTimeMinutes ?: -1)
+                    putExtra(EXTRA_SCHEDULED_END_MIN, endMins)
+                    putExtra(EXTRA_SCHEDULED_TRIGGER_MS, endEpochMs)
                 }
                 val endPi = PendingIntent.getBroadcast(
                     context,
@@ -192,12 +204,17 @@ object ReminderScheduler {
         title: String,
         category: String,
         useFlash: Boolean,
-        snoozeMinutes: Int = 10,
+        snoozeMinutes: Int = SnoozePolicy.DEFAULT_SNOOZE_MINUTES,
         alarmMode: String = AlarmPlayer.MODE_NONE,
-        alarmUri: String = ""
+        alarmUri: String = "",
+        timeText: String = "",
+        scheduledDateIso: String = "",
+        scheduledStartMin: Int = -1,
+        scheduledEndMin: Int = -1
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerAt = System.currentTimeMillis() + snoozeMinutes.coerceIn(1, 60) * 60_000L
+        val safeMinutes = snoozeMinutes.coerceIn(1, 60)
+        val triggerAt = System.currentTimeMillis() + safeMinutes * 60_000L
         val reqCode = requestCodeFor(eventId, "snooze")
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ACTION_FIRE_REMINDER
@@ -206,10 +223,15 @@ object ReminderScheduler {
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_CATEGORY, category)
             putExtra(EXTRA_USE_FLASH, useFlash)
-            putExtra(EXTRA_SNOOZE_MINUTES, snoozeMinutes.coerceIn(1, 60))
+            putExtra(EXTRA_SNOOZE_MINUTES, safeMinutes)
             putExtra(EXTRA_NOTIFICATION_ID, reqCode)
             putExtra(EXTRA_ALARM_MODE, alarmMode)
             putExtra(EXTRA_ALARM_URI, alarmUri)
+            putExtra(EXTRA_TIME_TEXT, timeText)
+            putExtra(EXTRA_SCHEDULED_DATE_ISO, scheduledDateIso)
+            putExtra(EXTRA_SCHEDULED_START_MIN, scheduledStartMin)
+            putExtra(EXTRA_SCHEDULED_END_MIN, scheduledEndMin)
+            putExtra(EXTRA_SCHEDULED_TRIGGER_MS, triggerAt)
         }
         val pi = PendingIntent.getBroadcast(
             context,
@@ -225,12 +247,16 @@ object ReminderScheduler {
         eventId: String,
         title: String,
         category: String,
-        minutes: Int = 10,
+        minutes: Int = SnoozePolicy.DEFAULT_SNOOZE_MINUTES,
         timeText: String = "",
         alarmMode: String = AlarmPlayer.MODE_NONE,
-        alarmUri: String = ""
+        alarmUri: String = "",
+        scheduledDateIso: String = "",
+        scheduledStartMin: Int = -1,
+        scheduledEndMin: Int = -1
     ) {
         val safeMinutes = minutes.coerceIn(1, 60)
+        val triggerAt = System.currentTimeMillis() + safeMinutes * 60_000L
         val code = requestCodeFor(eventId, "task_end_snooze")
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ACTION_TASK_END
@@ -242,26 +268,36 @@ object ReminderScheduler {
             putExtra(EXTRA_ALARM_MODE, alarmMode)
             putExtra(EXTRA_ALARM_URI, alarmUri)
             putExtra(EXTRA_NOTIFICATION_ID, code)
+            putExtra(EXTRA_SCHEDULED_DATE_ISO, scheduledDateIso)
+            putExtra(EXTRA_SCHEDULED_START_MIN, scheduledStartMin)
+            putExtra(EXTRA_SCHEDULED_END_MIN, scheduledEndMin)
+            putExtra(EXTRA_SCHEDULED_TRIGGER_MS, triggerAt)
         }
-        val pi = PendingIntent.getBroadcast(context, code, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pi = PendingIntent.getBroadcast(
+            context, code, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        scheduleAlarmCompat(manager, System.currentTimeMillis() + safeMinutes * 60_000L, pi)
+        scheduleAlarmCompat(manager, triggerAt, pi)
     }
 
     fun scheduleFreestyleCheckIn(context: Context, atMillis: Long = System.currentTimeMillis() + 60 * 60_000L) {
         val code = 824611
         val intent = Intent(context, ReminderReceiver::class.java).apply { action = ACTION_FREESTYLE_CHECKIN }
-        val pi = PendingIntent.getBroadcast(context, code, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pi = PendingIntent.getBroadcast(
+            context, code, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         scheduleAlarmCompat(manager, atMillis, pi)
     }
 
     fun cancelFreestyleCheckIn(context: Context) {
         val intent = Intent(context, ReminderReceiver::class.java).apply { action = ACTION_FREESTYLE_CHECKIN }
-        val pi = PendingIntent.getBroadcast(context, 824611, intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+        val pi = PendingIntent.getBroadcast(
+            context, 824611, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
         if (pi != null) {
             (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi)
             pi.cancel()
@@ -277,13 +313,17 @@ object ReminderScheduler {
             val specialIntent = Intent(context, ReminderReceiver::class.java).apply {
                 action = ACTION_TASK_END
             }
-            val specialPi = PendingIntent.getBroadcast(context, specialCode, specialIntent,
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
-            if (specialPi != null) { alarmManager.cancel(specialPi); specialPi.cancel() }
+            val specialPi = PendingIntent.getBroadcast(
+                context, specialCode, specialIntent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (specialPi != null) {
+                alarmManager.cancel(specialPi)
+                specialPi.cancel()
+            }
         }
         for (ruleId in rules.map { it.id } + listOf(IMPLICIT_START_RULE_ID, "snooze")) {
             val reqCode = requestCodeFor(eventId, ruleId)
-            // Completion must clear notifications that already fired as well as future alarms.
             notificationManager.cancel(reqCode)
             val intent = Intent(context, ReminderReceiver::class.java).apply {
                 action = ACTION_FIRE_REMINDER
@@ -298,6 +338,14 @@ object ReminderScheduler {
                 alarmManager.cancel(pi)
                 pi.cancel()
             }
+        }
+        // Clear fired-reminder dedupe markers for this event so rescheduled times fire cleanly once.
+        val dedupePrefs = context.getSharedPreferences("luma_fired_reminders", Context.MODE_PRIVATE)
+        val keysToRemove = dedupePrefs.all.keys.filter { it.startsWith("$eventId|") }
+        if (keysToRemove.isNotEmpty()) {
+            dedupePrefs.edit().apply {
+                keysToRemove.forEach { remove(it) }
+            }.apply()
         }
     }
 

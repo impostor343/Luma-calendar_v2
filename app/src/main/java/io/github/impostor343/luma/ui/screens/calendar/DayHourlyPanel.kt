@@ -208,7 +208,9 @@ fun DayHourlyPanel(
     ) {
         val anyList = mutableListOf<AnytimeLine>()
         val blockList = mutableListOf<TimeBlock>()
-        val dayEvents = state.events.filter { it.dateIso == iso }
+        // Exclude private diary marker calendar events (`diary_cal_*`) because state.diaryEntries
+        // renders each diary entry once below with exact time and click navigation.
+        val dayEvents = io.github.impostor343.luma.domain.DayViewHelpers.filterCalendarEventsWithoutDiaryMarkers(state.events, iso)
         val dayEventIds = dayEvents.map { it.id }.toSet()
 
         dayEvents.forEach { e ->
@@ -363,10 +365,11 @@ fun DayHourlyPanel(
         (state.events.map { it.dateIso } + state.bytewise.plannedLectures.map { it.scheduledDate }).toSet()
     }
 
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(bottom = if (sheetOpen) 80.dp else 84.dp)
+            .padding(bottom = (if (sheetOpen) 80.dp else 88.dp) + navBottom)
     ) {
         // =========================================================================
         // Sticky Google Calendar–style Day Badge (Mon / 30) + Full-Width All-Day Bars

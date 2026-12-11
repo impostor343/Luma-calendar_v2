@@ -92,7 +92,7 @@ data class UserSettings(
     val bytewiseDefaultSound: Boolean = true,
     val bytewiseDefaultAlarmMode: String = "READ_ALOUD",
     val bytewiseDefaultAlarmToneUri: String = "",
-    val bytewiseDefaultSnoozeMinutes: Int = 10,
+    val bytewiseDefaultSnoozeMinutes: Int = 5,
     /** Goes up whenever Customize settings change, so scores and the mascot are recalculated. */
     val customRevision: Int = 0
 )
@@ -110,7 +110,7 @@ data class BytewiseSessionDefaults(
     val soundEnabled: Boolean = true,
     val alarmMode: String = "READ_ALOUD",
     val alarmToneUri: String = "",
-    val snoozeMinutes: Int = 10
+    val snoozeMinutes: Int = 5
 )
 
 class LumaPreferences(private val context: Context) {
@@ -196,10 +196,12 @@ class LumaPreferences(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.lumaDataStore.edit { it[KEY_THEME_MODE] = mode.name }
+        widgetPrefs.edit().putString("theme_mode", mode.name).apply()
     }
 
     suspend fun setAccentPreset(preset: AccentPreset) {
         context.lumaDataStore.edit { it[KEY_ACCENT] = preset.name }
+        widgetPrefs.edit().putString("accent_preset", preset.name).apply()
     }
 
     suspend fun setFontScalePreset(preset: FontScalePreset) {
@@ -228,6 +230,7 @@ class LumaPreferences(private val context: Context) {
 
     suspend fun setColorMixPreset(preset: ColorMixPreset) {
         context.lumaDataStore.edit { it[KEY_COLOR_MIX] = preset.name }
+        widgetPrefs.edit().putString("color_mix_preset", preset.name).apply()
     }
 
     suspend fun setReducedMotionOverride(enabled: Boolean) {
@@ -532,7 +535,7 @@ class LumaPreferences(private val context: Context) {
         soundEnabled = widgetPrefs.getBoolean("bw_sound", true),
         alarmMode = widgetPrefs.getString("bw_alarm_mode", "READ_ALOUD") ?: "READ_ALOUD",
         alarmToneUri = widgetPrefs.getString("bw_alarm_tone_uri", "") ?: "",
-        snoozeMinutes = widgetPrefs.getInt("bw_snooze_mins", 10).coerceIn(1, 60)
+        snoozeMinutes = widgetPrefs.getInt("bw_snooze_mins", 5).coerceIn(1, 60)
     )
 
     suspend fun setFreestyleState(next: FreestyleState) {

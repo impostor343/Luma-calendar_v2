@@ -55,7 +55,7 @@ import java.util.UUID
 
 enum class SubjectVaultTab(val label: String) {
     CHAPTERS("Chapters"),
-    QBANK("Question Bank"),
+    QBANK("Q-Bank"),
     MATERIALS("Materials")
 }
 
@@ -438,15 +438,22 @@ fun SubjectStudyVaultScreen(
         showMaterialDialog = true
     }
 
+    val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 680.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp + navBottomInset),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header with Subject Initials icon + full name
+        // Header with Subject Icon/Initials badge + full name
         item(key = "vault_header") {
+            val iconOpt = remember(subject.iconKey) {
+                io.github.impostor343.luma.domain.SubjectVisuals.optionForKey(subject.iconKey)
+            }
+            val onBadge = remember(subject.iconColorHex, subjectColor) {
+                io.github.impostor343.luma.domain.SubjectVisuals.resolveIconTint(subject.iconColorHex, subjectColor)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -470,16 +477,22 @@ fun SubjectStudyVaultScreen(
                         .background(subjectColor),
                     contentAlignment = Alignment.Center
                 ) {
-                    val onBadge = if ((subjectColor.red * 0.299f + subjectColor.green * 0.587f + subjectColor.blue * 0.114f) > 0.62f) {
-                        Color(0xFF0D223B)
-                    } else Color.White
-                    Text(
-                        text = initials,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = onBadge,
-                        maxLines = 1
-                    )
+                    if (iconOpt.icon != null) {
+                        Icon(
+                            imageVector = iconOpt.icon,
+                            contentDescription = initials,
+                            tint = onBadge,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = onBadge,
+                            maxLines = 1
+                        )
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -596,7 +609,12 @@ fun SubjectStudyVaultScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 VaultMetricTile("Chapters", "${sortedChapters.size}", "$revisedChaptersCount revised", Modifier.weight(1f))
                 VaultMetricTile("Files & Notes", "$totalFilesCount", "Multi & Single", Modifier.weight(1f))
-                VaultMetricTile("Q-Bank", "${questions.size}", "$highPriorityCount High • ${qBankPdfs.size} PDF", Modifier.weight(1f))
+                val qbSub = if (highPriorityCount > 0) {
+                    "$highPriorityCount High · ${qBankPdfs.size} PDF"
+                } else {
+                    "${qBankPdfs.size} PDF${if (qBankPdfs.size == 1) "" else "s"}"
+                }
+                VaultMetricTile("Q-Bank", "${questions.size}", qbSub, Modifier.weight(1f))
             }
         }
 
@@ -614,7 +632,7 @@ fun SubjectStudyVaultScreen(
             SubjectVaultTab.CHAPTERS -> {
                 item(key = "chapters_header") {
                     SectionHeader(
-                        title = "Chapters (Multi-PDFs, Slides, Images, Links & Notes)",
+                        title = "Chapters",
                         actionLabel = "+ Add Chapter",
                         onAction = {
                             editingChapter = null
@@ -766,15 +784,26 @@ fun SubjectStudyVaultScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                LumaTonalButton(
-                                    text = "+ Multi-PDF",
-                                    icon = Icons.Rounded.UploadFile,
+                                FilledTonalButton(
                                     onClick = {
                                         chapterUploadType = "NOTES"
                                         uploadTargetChapter = chap
                                     },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 40.dp)
+                                ) {
+                                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("+ PDFs", maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold)
+                                }
                                 OutlinedButton(
                                     onClick = {
                                         openIndividualUpload(
@@ -784,11 +813,12 @@ fun SubjectStudyVaultScreen(
                                         )
                                     },
                                     shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp)
                                 ) {
                                     Icon(Icons.Rounded.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("File / Link", maxLines = 1)
+                                    Text("File / Link", maxLines = 1, softWrap = false)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -796,11 +826,40 @@ fun SubjectStudyVaultScreen(
                                         activeTab = SubjectVaultTab.QBANK
                                     },
                                     shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp)
                                 ) {
-                                    Text("QB (${chapQuestions.size})", maxLines = 1)
+                                    Text("QB (${chapQuestions.size})", maxLines = 1, softWrap = false)
                                 }
                             }
+                        }
+                    }
+
+                    // Always-visible bottom CTA to add Chapter 2, 3, ... cleanly without hunting
+                    item(key = "add_next_chapter_footer") {
+                        val nextNum = (sortedChapters.maxOfOrNull { it.chapterNumber } ?: 0) + 1
+                        FilledTonalButton(
+                            onClick = {
+                                editingChapter = null
+                                showChapterDialog = true
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Add Next Chapter (Ch $nextNum)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

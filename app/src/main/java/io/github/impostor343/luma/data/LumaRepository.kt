@@ -185,7 +185,7 @@ class LumaRepository(private val context: Context) {
             event = event,
             rules = linkedRules,
             useFlashEnd = bwLink?.useFlashEnd ?: true,
-            snoozeMinutes = bwLink?.snoozeMinutes ?: 10
+            snoozeMinutes = bwLink?.snoozeMinutes ?: io.github.impostor343.luma.domain.SnoozePolicy.DEFAULT_SNOOZE_MINUTES
         )
         LumaWidgetUpdater.refreshAll(appContext)
     }

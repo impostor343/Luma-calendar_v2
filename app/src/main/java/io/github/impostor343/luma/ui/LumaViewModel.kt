@@ -448,29 +448,52 @@ class LumaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun snoozeFlashEvent(event: CalendarEventEntity) {
         val link = uiState.value.bytewise.linkForEvent(event.id)
-        val snoozeMin = link?.snoozeMinutes ?: 10
+        val snoozeMin = link?.snoozeMinutes?.takeIf { it > 0 }
+            ?: io.github.impostor343.luma.domain.SnoozePolicy.DEFAULT_SNOOZE_MINUTES
         val nowMin = ProductivityInputBuilder.nowMinuteOfDay()
         val isEndCheck = event.endTimeMinutes != null && nowMin >= event.endTimeMinutes
-        if (isEndCheck) {
-            ReminderScheduler.scheduleTaskEndSnooze(
-                context = getApplication(),
-                eventId = event.id,
-                title = event.title,
-                category = event.category,
-                minutes = snoozeMin
-            )
-        } else {
-            ReminderScheduler.scheduleSnooze(
-                context = getApplication(),
-                eventId = event.id,
-                title = event.title,
-                category = event.category,
-                useFlash = true,
-                snoozeMinutes = snoozeMin
-            )
-        }
         _flashEvent.value = null
-        showMessage("Snoozed \"${event.title}\" for $snoozeMin minutes.")
+        viewModelScope.launch {
+            val latest = repo.db.calendarEventDao().getById(event.id) ?: event
+            val updated = io.github.impostor343.luma.domain.SnoozePolicy.applySnoozeToEvent(latest, snoozeMin)
+            repo.db.calendarEventDao().upsert(updated)
+            val existingLink = repo.db.bytewiseSyncDao().getSessionLinkByEventId(updated.id)
+            if (existingLink != null && updated.startTimeMinutes != null) {
+                val newEnd = updated.endTimeMinutes ?: (updated.startTimeMinutes + existingLink.durationLimitMinutes)
+                repo.db.bytewiseSyncDao().upsertSessionLink(
+                    existingLink.copy(
+                        startTimeMinutes = updated.startTimeMinutes,
+                        endTimeMinutes = newEnd,
+                        updatedAt = updated.updatedAt
+                    )
+                )
+            }
+            val rules = repo.db.reminderRuleDao().getForEvent(updated.id)
+            val ctx = getApplication<android.app.Application>()
+            ReminderScheduler.cancelForEvent(ctx, updated.id, rules)
+            if (isEndCheck) {
+                ReminderScheduler.scheduleTaskEndSnooze(
+                    context = ctx,
+                    eventId = updated.id,
+                    title = updated.title,
+                    category = updated.category,
+                    minutes = snoozeMin,
+                    scheduledDateIso = updated.dateIso,
+                    scheduledStartMin = updated.startTimeMinutes ?: -1,
+                    scheduledEndMin = updated.endTimeMinutes ?: -1
+                )
+            } else {
+                ReminderScheduler.scheduleForEvent(
+                    context = ctx,
+                    event = updated,
+                    rules = rules,
+                    useFlashEnd = existingLink?.useFlashEnd ?: true,
+                    snoozeMinutes = snoozeMin
+                )
+            }
+            io.github.impostor343.luma.widgets.LumaWidgetUpdater.refreshAll(ctx)
+            showMessage("Snoozed \"${updated.title}\" +${snoozeMin}m (-2 pts).")
+        }
     }
 
     fun dismissReviewPrompts() {

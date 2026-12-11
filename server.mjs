@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.DEFAULT_APP_PORT || 3000);
+const PORT = Number(process.env.PORT || process.env.DEFAULT_APP_PORT || 3000);
 
 const ZIP_PATH = path.join(__dirname, "Luma_Redesigned.zip");
 const APK_CANDIDATES = [

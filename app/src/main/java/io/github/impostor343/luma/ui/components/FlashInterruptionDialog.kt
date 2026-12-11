@@ -82,14 +82,14 @@ fun FlashInterruptionDialog(
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = if (isBytewise) "Did you finish this Bytewise session? Missing it deducts 5 pts."
-                else "Did you complete this task?",
+                else "Did you complete this task? Snoozing shifts time +5m (-2 pts).",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -97,23 +97,31 @@ fun FlashInterruptionDialog(
                 Button(
                     onClick = onMarkCompleted,
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_mark_completed"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                 ) { Text("Completed", maxLines = 1) }
                 OutlinedButton(
                     onClick = onMarkNotCompleted,
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_mark_not_completed"),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, ext.cardBorder),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) { Text(if (isBytewise) "Not Done" else "No", maxLines = 1) }
-                OutlinedButton(
-                    onClick = onSnooze,
-                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("flash_snooze"),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ext.cardBorder),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) { Text("Snooze", maxLines = 1) }
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                ) { Text(if (isBytewise) "Not Done" else "Not Yet", maxLines = 1) }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onSnooze,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("flash_snooze"),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = "Snooze 5m (-2 pts)",
+                    maxLines = 1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
             Spacer(Modifier.height(6.dp))
             TextButton(onClick = onOpenTask, modifier = Modifier.align(Alignment.End)) {

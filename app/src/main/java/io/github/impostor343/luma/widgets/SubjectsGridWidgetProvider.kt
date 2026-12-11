@@ -40,6 +40,19 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val pendingResult = goAsync()
+        updateWidgets(context, appWidgetManager, intArrayOf(appWidgetId)) {
+            pendingResult.finish()
+        }
+    }
+
     companion object {
         const val MAX_ICONS = 10
 
@@ -74,8 +87,16 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
                     val db = LumaDatabase.getInstance(appCtx)
                     val todayIso = LocalDate.now(LumaTime.zone()).toString()
                     val activeSem = db.collegeDao().getActiveSemester()
+                    // Strictly query ONLY the currently active semester's subjects, attendance, and chapters
                     val allSubjects = if (activeSem != null) db.collegeDao().getSubjectsForSemester(activeSem.id) else emptyList()
+                    val activeSubjectIds = allSubjects.map { it.id }.toSet()
                     val attendance = if (activeSem != null) db.collegeDao().getAttendanceForSemester(activeSem.id) else emptyList()
+                    val chapterCountBySubject = if (activeSubjectIds.isNotEmpty()) {
+                        db.studyVaultDao().getAllChaptersSnapshot()
+                            .filter { it.subjectId in activeSubjectIds }
+                            .groupingBy { it.subjectId }
+                            .eachCount()
+                    } else emptyMap()
                     val threshold = activeSem?.attendanceThresholdPercent ?: 70
 
                     val subjects = allSubjects.take(MAX_ICONS)
@@ -114,6 +135,11 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
                         if (subjects.isEmpty()) {
                             rv.setViewVisibility(R.id.subgrid_empty_view, View.VISIBLE)
                             rv.setViewVisibility(R.id.subgrid_rows_container, View.GONE)
+                            SLOTS.forEach { slot ->
+                                rv.setViewVisibility(slot.containerId, View.GONE)
+                                rv.setImageViewBitmap(slot.iconId, null)
+                                rv.setTextViewText(slot.metaId, "")
+                            }
                         } else {
                             rv.setViewVisibility(R.id.subgrid_empty_view, View.GONE)
                             rv.setViewVisibility(R.id.subgrid_rows_container, View.VISIBLE)
@@ -125,12 +151,23 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
                                 val sub = subjects.getOrNull(idx)
                                 if (sub == null) {
                                     rv.setViewVisibility(slot.containerId, View.GONE)
+                                    rv.setImageViewBitmap(slot.iconId, null)
+                                    rv.setTextViewText(slot.metaId, "")
                                 } else {
                                     rv.setViewVisibility(slot.containerId, View.VISIBLE)
                                     val initials = SubjectInitials.resolve(sub)
+                                    val iconOpt = io.github.impostor343.luma.domain.SubjectVisuals.optionForKey(sub.iconKey)
+                                    val badgeLabel = iconOpt.widgetGlyph.ifBlank { initials }
                                     val bgColor = runCatching { Color.parseColor(sub.colorHex) }
-                                        .getOrDefault(Color.parseColor("#6FB1EC"))
-                                    val bmp = renderRoundedInitialIcon(initials, bgColor, iconSizePx)
+                                        .getOrDefault(Color.parseColor("#2563EB"))
+                                    val fgColor = io.github.impostor343.luma.domain.SubjectVisuals.resolveIconArgb(sub.iconColorHex, bgColor)
+                                    val bmp = renderRoundedInitialIcon(
+                                        label = badgeLabel,
+                                        subInitials = if (iconOpt.widgetGlyph.isNotBlank()) initials else null,
+                                        bgColor = bgColor,
+                                        fgColor = fgColor,
+                                        sizePx = iconSizePx
+                                    )
                                     rv.setImageViewBitmap(slot.iconId, bmp)
 
                                     val subSummary = AttendanceCalculator.calculateForSubject(
@@ -139,16 +176,20 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
                                         thresholdPercent = threshold,
                                         todayIso = todayIso
                                     )
-                                    val metaStr = if (subSummary.totalConducted == 0) {
-                                        "--%"
-                                    } else {
-                                        String.format(Locale.US, "%.0f%%", subSummary.percentage)
+                                    val chCount = chapterCountBySubject[sub.id] ?: 0
+                                    val metaStr = when {
+                                        subSummary.totalConducted > 0 && chCount > 0 ->
+                                            String.format(Locale.US, "%.0f%%·%dch", subSummary.percentage, chCount)
+                                        subSummary.totalConducted > 0 ->
+                                            String.format(Locale.US, "%.0f%%", subSummary.percentage)
+                                        chCount > 0 -> "$chCount ch"
+                                        else -> initials
                                     }
                                     rv.setTextViewText(slot.metaId, metaStr)
                                     rv.setTextColor(
                                         slot.metaId,
                                         when {
-                                            subSummary.totalConducted == 0 -> Color.parseColor("#64748B")
+                                            subSummary.totalConducted == 0 -> Color.parseColor("#475569")
                                             subSummary.isBelowThreshold -> Color.parseColor("#C6383F")
                                             subSummary.isNearThreshold -> Color.parseColor("#B86B11")
                                             else -> Color.parseColor("#1A7F55")
@@ -180,8 +221,14 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        /** Renders a crisp anti-aliased rounded circle/squircle icon with centered bold subject initials. */
-        private fun renderRoundedInitialIcon(initials: String, bgColor: Int, sizePx: Int): Bitmap {
+        /** Renders a crisp anti-aliased rounded squircle icon with custom background, icon/glyph or bold initials, and contrast color. */
+        private fun renderRoundedInitialIcon(
+            label: String,
+            subInitials: String?,
+            bgColor: Int,
+            fgColor: Int,
+            sizePx: Int
+        ): Bitmap {
             val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             val pad = sizePx * 0.04f
@@ -194,7 +241,6 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
             val radius = sizePx * 0.34f
             canvas.drawRoundRect(rect, radius, radius, bgPaint)
 
-            // Subtle inner highlight border
             val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(46, 255, 255, 255)
                 style = Paint.Style.STROKE
@@ -202,24 +248,49 @@ class SubjectsGridWidgetProvider : AppWidgetProvider() {
             }
             canvas.drawRoundRect(rect, radius, radius, strokePaint)
 
-            val lum = 0.299 * Color.red(bgColor) + 0.587 * Color.green(bgColor) + 0.114 * Color.blue(bgColor)
-            val fgColor = if (lum > 165) Color.parseColor("#0D223B") else Color.WHITE
+            if (subInitials != null) {
+                // Draw custom glyph at top-center + compact initials below
+                val glyphScale = when (label.length) {
+                    1 -> 0.34f
+                    2 -> 0.28f
+                    else -> 0.23f
+                }
+                val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = fgColor
+                    textSize = sizePx * glyphScale
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val initPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(220, Color.red(fgColor), Color.green(fgColor), Color.blue(fgColor))
+                    textSize = sizePx * 0.20f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val gFm = glyphPaint.fontMetrics
+                val gCy = sizePx * 0.42f - (gFm.ascent + gFm.descent) / 2f
+                canvas.drawText(label, sizePx / 2f, gCy, glyphPaint)
 
-            val textScale = when (initials.length) {
-                1 -> 0.46f
-                2 -> 0.40f
-                3 -> 0.32f
-                else -> 0.26f
+                val iFm = initPaint.fontMetrics
+                val iCy = sizePx * 0.74f - (iFm.ascent + iFm.descent) / 2f
+                canvas.drawText(subInitials.take(4), sizePx / 2f, iCy, initPaint)
+            } else {
+                val textScale = when (label.length) {
+                    1 -> 0.46f
+                    2 -> 0.40f
+                    3 -> 0.32f
+                    else -> 0.26f
+                }
+                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = fgColor
+                    textSize = sizePx * textScale
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val fm = textPaint.fontMetrics
+                val cy = sizePx / 2f - (fm.ascent + fm.descent) / 2f
+                canvas.drawText(label, sizePx / 2f, cy, textPaint)
             }
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = fgColor
-                textSize = sizePx * textScale
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val fm = textPaint.fontMetrics
-            val cy = sizePx / 2f - (fm.ascent + fm.descent) / 2f
-            canvas.drawText(initials, sizePx / 2f, cy, textPaint)
             return bmp
         }
     }

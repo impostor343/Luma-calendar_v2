@@ -343,7 +343,7 @@ fun LumaApp(
             } else {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val useNavRail = maxWidth >= 600.dp
-                    val compactDock = maxWidth < 400.dp
+                    val compactDock = maxWidth < 440.dp
                     val showCollege = state.settings.showCollegeTab
                     val collegeLabel = state.settings.collegeCustomLabel
                     val bottomTabs = remember(showCollege) {
@@ -559,6 +559,8 @@ fun LumaApp(
                     customColors = state.settings.customCategoryColors,
                     subjects = state.activeSubjects,
                     activeSemesterId = state.activeSemester?.id,
+                    series = viewModel.seriesList.collectAsState().value,
+                    reviews = state.reviews,
                     onDismiss = { showEventEditor = false },
                     onSave = { evt, rules ->
                         viewModel.saveEvent(evt, rules)
@@ -811,7 +813,7 @@ private fun LumaBottomNavigationBar(
     onSelectTab: (LumaTab) -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
-    val horizontalMargin = if (compact) 10.dp else 16.dp
+    val horizontalMargin = if (compact) 8.dp else 14.dp
 
     Box(
         modifier = Modifier
@@ -830,8 +832,8 @@ private fun LumaBottomNavigationBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+                    .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEach { tab ->
@@ -860,7 +862,7 @@ private fun LumaBottomNavigationBar(
                                 indication = null,
                                 onClick = { onSelectTab(tab) }
                             )
-                            .padding(vertical = 7.dp, horizontal = 2.dp)
+                            .padding(vertical = 7.dp, horizontal = 1.dp)
                             .testTag("nav_tab_${tab.routeKey}"),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -869,20 +871,20 @@ private fun LumaBottomNavigationBar(
                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tabLabel,
                             tint = contentColor,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(if (compact) 19.dp else 20.dp)
                         )
                         Text(
                             text = tabLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = if (compact) 8.5.sp else 9.5.sp,
                                 lineHeight = 11.sp,
-                                letterSpacing = 0.sp
+                                letterSpacing = if (compact) (-0.2).sp else 0.sp
                             ),
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = contentColor,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Clip
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

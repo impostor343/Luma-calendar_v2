@@ -41,7 +41,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExamPlanEntity::class,
         ExamPlanItemEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = false
 )
 abstract class LumaDatabase : RoomDatabase() {
@@ -491,6 +491,15 @@ abstract class LumaDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds subject icon customization (iconKey, iconColorHex) and calendar event snoozeCount tracking. */
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `iconKey` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `iconColorHex` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `calendar_events` ADD COLUMN `snoozeCount` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): LumaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -498,7 +507,7 @@ abstract class LumaDatabase : RoomDatabase() {
                     LumaDatabase::class.java,
                     "luma_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -180,7 +180,11 @@ enum class AccentPreset(val label: String, val primaryHex: String, val secondary
     WARM_TERRACOTTA("Warm Terracotta", "#C2410C", "#0F766E"),
     CORAL_ROSE("Coral Rose", "#E11D48", "#2563EB"),
     COBALT_AMBER("Cobalt Amber", "#1D4ED8", "#D97706"),
-    PLUM_GOLD("Plum Gold", "#7E22CE", "#CA8A04");
+    PLUM_GOLD("Plum Gold", "#7E22CE", "#CA8A04"),
+    MIDNIGHT_INDIGO("Midnight Indigo", "#3730A3", "#0D9488"),
+    OCEAN_TEAL("Ocean Teal", "#0F766E", "#0284C7"),
+    ROSE_QUARTZ("Rose Quartz", "#BE185D", "#6D28D9"),
+    SLATE_COPPER("Slate Copper", "#334155", "#B45309");
 
     companion object {
         fun fromNameOrDefault(name: String?): AccentPreset = when (name?.uppercase()) {
@@ -201,9 +205,12 @@ enum class DiaryCategory(val defaultLabel: String) {
 
 enum class FontStylePreset(val label: String) {
     LUMA("Luma (Space Grotesk + Jakarta)"),
+    EDITORIAL_SANS("Clean Jakarta Sans"),
     SERIF("Editorial Serif"),
+    BOOK_SERIF("Book Serif"),
     CLASSIC("Classic sans"),
     MONO("Monospace"),
+    MONO_TECH("Mono Tech"),
     HANDWRITTEN("Handwritten"),
     CONDENSED("Condensed"),
     LIGHT("Light sans"),
@@ -222,6 +229,10 @@ enum class ColorMixPreset(val label: String, val colors: List<String>) {
     FOREST_AMBER("Forest + Amber", listOf("#3E9B6E", "#D88B35")),
     INK_CORAL("Ink + Coral", listOf("#16222E", "#DF5B65")),
     TEAL_SKY_SAND("Teal + Sky + Sand", listOf("#54A994", "#6FB1EC", "#E9C98A")),
+    AURORA_TEAL_INDIGO("Teal + Indigo", listOf("#0F766E", "#3730A3")),
+    DUSK_ROSE_SLATE("Rose + Slate", listOf("#BE185D", "#475569")),
+    FOREST_GOLD_INK("Forest + Gold + Ink", listOf("#166534", "#B45309", "#1E293B")),
+    NORDIC_ICE_SLATE("Nordic Blue + Slate", listOf("#1E40AF", "#475569")),
     SINGLE_SAGE("Single: Sage", listOf("#3E9B6E")),
     SINGLE_OCEAN("Single: Ocean", listOf("#2E78C9")),
     SINGLE_LAVENDER("Single: Lavender", listOf("#7560C4")),

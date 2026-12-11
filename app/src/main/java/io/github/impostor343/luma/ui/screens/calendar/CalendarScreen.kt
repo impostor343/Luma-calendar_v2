@@ -405,6 +405,7 @@ fun CalendarScreen(
                 item(key = "selected_day_details") {
                     val dateIso = selectedDate.toString()
                     val dayEvents = eventsByDate[dateIso].orEmpty()
+                        .filterNot { io.github.impostor343.luma.domain.DayViewHelpers.isDiaryCalendarMarker(it) }
                     val dayPlanned = plannedByDate[dateIso].orEmpty()
                     val dayUnscheduledPlanned = unscheduledPlannedByDate[dateIso].orEmpty()
                     val dayLectures = state.activeLectures

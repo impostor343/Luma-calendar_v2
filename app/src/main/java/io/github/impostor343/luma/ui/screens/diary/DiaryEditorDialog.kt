@@ -234,6 +234,8 @@ fun DiaryEditorDialog(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.88f)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding(),
             shape = RoundedCornerShape(24.dp),
             color = ext.cardBg,

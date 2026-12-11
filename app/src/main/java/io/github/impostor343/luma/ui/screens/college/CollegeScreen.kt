@@ -960,23 +960,31 @@ fun CollegeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     val subInitials = io.github.impostor343.luma.domain.SubjectInitials.resolve(item.subject)
-                                    val onBadge = if ((dotColor.red * 0.299f + dotColor.green * 0.587f + dotColor.blue * 0.114f) > 0.62f) {
-                                        Color(0xFF0D223B)
-                                    } else Color.White
+                                    val iconOpt = io.github.impostor343.luma.domain.SubjectVisuals.optionForKey(item.subject.iconKey)
+                                    val onBadge = io.github.impostor343.luma.domain.SubjectVisuals.resolveIconTint(item.subject.iconColorHex, dotColor)
                                     Box(
                                         modifier = Modifier
-                                            .size(38.dp)
+                                            .size(40.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(dotColor),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            text = subInitials,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = onBadge,
-                                            maxLines = 1
-                                        )
+                                        if (iconOpt.icon != null) {
+                                            Icon(
+                                                imageVector = iconOpt.icon,
+                                                contentDescription = subInitials,
+                                                tint = onBadge,
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = subInitials,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = onBadge,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                     Column {
                                         Text(

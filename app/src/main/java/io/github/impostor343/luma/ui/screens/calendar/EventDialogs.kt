@@ -185,6 +185,8 @@ fun EventEditorDialog(
     customColors: Map<String, String>,
     subjects: List<io.github.impostor343.luma.data.db.SubjectEntity> = emptyList(),
     activeSemesterId: String? = null,
+    series: List<io.github.impostor343.luma.data.db.SeriesEntity> = emptyList(),
+    reviews: List<io.github.impostor343.luma.data.db.ReviewEntity> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (CalendarEventEntity, List<ReminderRuleEntity>) -> Unit
 ) {
@@ -226,14 +228,18 @@ fun EventEditorDialog(
     val ext = LocalLumaColors.current
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    var plannedSeriesRef by remember { mutableStateOf("") }
+
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.88f),
+                .fillMaxHeight(0.88f)
+                .imePadding()
+                .navigationBarsPadding(),
             shape = RoundedCornerShape(28.dp),
             color = ext.cardBg,
             border = BorderStroke(1.dp, ext.cardBorder)
@@ -325,6 +331,44 @@ fun EventEditorDialog(
                                 },
                                 label = { Text(cat.label) }
                             )
+                        }
+                    }
+
+                    if (category == EventCategory.SERIES && series.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = ext.cardSoftBg,
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Plan Series Episode",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                io.github.impostor343.luma.ui.screens.reviews.SeriesEpisodePicker(
+                                    series = series,
+                                    reviews = reviews,
+                                    currentTitle = title.substringBefore(" • ").trim(),
+                                    episodeRef = plannedSeriesRef,
+                                    onPick = { pickedTitle, pickedRef ->
+                                        plannedSeriesRef = pickedRef
+                                        val formatted = io.github.impostor343.luma.domain.DayViewHelpers.formatSeriesPlanTitle(
+                                            pickedTitle,
+                                            pickedRef
+                                        )
+                                        if (formatted.isNotBlank()) {
+                                            title = formatted
+                                            errorMsg = null
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
 
@@ -673,6 +717,7 @@ fun EventEditorDialog(
                                 subjectId = selectedSubjectId,
                                 colorHexOverride = initialEvent?.colorHexOverride,
                                 customTag = customTag.trim(),
+                                snoozeCount = initialEvent?.snoozeCount ?: 0,
                                 createdAt = initialEvent?.createdAt ?: System.currentTimeMillis()
                             )
                             onSave(saved, reminders.toList())

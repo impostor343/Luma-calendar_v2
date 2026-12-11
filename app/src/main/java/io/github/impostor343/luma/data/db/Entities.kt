@@ -30,6 +30,7 @@ data class CalendarEventEntity(
     val subjectId: String? = null,
     val colorHexOverride: String? = null,
     @ColumnInfo(defaultValue = "''") val customTag: String = "",
+    @ColumnInfo(defaultValue = "0") val snoozeCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -103,7 +104,9 @@ data class SubjectEntity(
     @ColumnInfo(defaultValue = "0") val manualAttended: Int = 0,
     @ColumnInfo(defaultValue = "0") val manualAbsent: Int = 0,
     @ColumnInfo(defaultValue = "0") val manualOverride: Boolean = false,
-    @ColumnInfo(defaultValue = "''") val initials: String = ""
+    @ColumnInfo(defaultValue = "''") val initials: String = "",
+    @ColumnInfo(defaultValue = "''") val iconKey: String = "",
+    @ColumnInfo(defaultValue = "''") val iconColorHex: String = ""
 )
 
 @Serializable
@@ -323,7 +326,7 @@ data class BytewiseSessionLinkEntity(
     val vibrateEnabled: Boolean = true,
     val alarmMode: String = "READ_ALOUD",
     val alarmSoundUri: String? = null,
-    val snoozeMinutes: Int = 10,
+    val snoozeMinutes: Int = 5,
     val linkedReviewId: String? = null,
     val userCustomizedTiming: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
